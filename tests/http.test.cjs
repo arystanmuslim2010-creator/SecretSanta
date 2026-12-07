@@ -1,4 +1,4 @@
-const test=require('node:test'),assert=require('node:assert/strict'),{spawn}=require('node:child_process'),{randomBytes}=require('node:crypto');
+const test=require('node:test'),assert=require('node:assert/strict'),{spawn}=require('node:child_process'),{randomBytes,pbkdf2Sync}=require('node:crypto');
 test('HTTP integration: separate sessions, selection, multiple private letters',async()=>{
   const child=spawn(process.execPath,['scripts/preview.cjs'],{env:{...process.env,PORT:'0'},stdio:['ignore','pipe','inherit']});
   try{
@@ -6,7 +6,9 @@ test('HTTP integration: separate sessions, selection, multiple private letters',
     const base='http://127.0.0.1:'+port,html=await(await fetch(base)).text();assert.ok(html.includes('Santa Mail'));assert.ok(!html.includes("<?!= include_"));
     const invites=await(await fetch(base+'/demo-invites')).json();
     const rpc=async(action,data={},token='')=>await(await fetch(base+'/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,data,token})})).json();
-    const key=()=>randomBytes(32).toString('hex');const a=(await rpc('activate',{invite:invites[0].invite,secret:key()})).data,b=(await rpc('activate',{invite:invites[1].invite,secret:key()})).data;
+    const key=()=>randomBytes(32).toString('hex');
+    const activate=async(i,password)=>{const info=(await rpc('inviteInfo',{invite:invites[i].invite})).data;const verifier=pbkdf2Sync(password,Buffer.from(info.salt,'hex'),310000,32,'sha256').toString('hex');return (await rpc('activatePassword',{invite:invites[i].invite,verifier})).data;};
+    const a=await activate(0,'example long password'),b=await activate(1,'another long password');
     assert.notEqual(a.token,b.token);const state=(await rpc('state',{},a.token)).data;const id=state.choices.find(p=>p.name===invites[1].name).id;
     assert.equal((await rpc('selectRecipient',{recipientId:id},a.token)).ok,true);const bState=(await rpc('state',{},b.token)).data;assert.equal(bState.santa.newConnection,true);assert.equal(bState.santa.name,null);
     for(const text of ['Книга','Настольная игра'])assert.equal((await rpc('sendMessage',{side:'santa',text,requestId:randomBytes(16).toString('hex')},b.token)).ok,true);

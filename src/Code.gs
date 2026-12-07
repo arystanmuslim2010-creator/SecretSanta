@@ -29,7 +29,7 @@ function addParticipants_(){
   try{const invites=locked_(()=>service_().provision(names));showInvites_(invites);}catch(e){ui.alert(e.publicMessage||'Сначала настрой хранилище.');}
 }
 function reissueInvite_(){
-  const ui=SpreadsheetApp.getUi(),a=ui.prompt('Восстановить доступ','Имя участника. Старый ключ и все его сессии будут отключены.',ui.ButtonSet.OK_CANCEL);
+  const ui=SpreadsheetApp.getUi(),a=ui.prompt('Восстановить доступ','Имя участника. Старый пароль или ключ и все сессии будут отключены.',ui.ButtonSet.OK_CANCEL);
   if(a.getSelectedButton()!==ui.Button.OK)return;
   try{showInvites_([locked_(()=>service_().reissue(a.getResponseText()))]);}catch(e){ui.alert(e.publicMessage||'Не удалось восстановить доступ.');}
 }

@@ -8,3 +8,47 @@ test('reject arbitrary directions and message IDs / read only own mailbox',()=>{
 test('message deduplication, limit, raw text safe in storage',()=>{const f=fixture();f.choose(0,'Bob');const request=f.requestId();f.send(0,'recipient','=IMPORTXML("x") <script>alert(1)</script>',request);f.send(0,'recipient','duplicate',request);assert.equal(f.call(1,'state').santa.messages.length,1);assert.equal(f.call(1,'state').santa.messages[0].text,'=IMPORTXML("x") <script>alert(1)</script>');assert.throws(()=>f.send(0,'recipient','  '),/2500/);assert.throws(()=>f.send(0,'recipient','x'.repeat(2501)),/2500/);});
 test('logout, expiry, invite recovery revoke sessions without changing assignment',()=>{const f=fixture();f.choose(0,'Bob');f.call(0,'logout');assert.throws(()=>f.call(0,'state'),/Сессия/);const session=f.service.dispatch('login',{secret:f.accounts[0].secret});const invite=f.service.reissue('Alice');assert.throws(()=>f.service.dispatch('state',{},session.token),/Сессия/);assert.throws(()=>f.service.dispatch('login',{secret:f.accounts[0].secret}),/ключ/);const s=f.service.dispatch('activate',{invite:invite.invite,secret:f.key()});assert.equal(f.service.dispatch('state',{},s.token).recipient.name,'Bob');f.advance(31*86400000);assert.throws(()=>f.service.dispatch('state',{},s.token),/Сессия/);});
 test('provision rejects duplicate names atomically before writes',()=>{const f=fixture();assert.throws(()=>f.service.provision(['New','alice']),/Повторяющееся/);assert.equal(f.tables.Participants.length,4);});
+
+const derive=(password,salt)=>require('node:crypto').pbkdf2Sync(password,Buffer.from(salt,'hex'),310000,32,'sha256').toString('hex');
+test('password activation: own invite resolves name, personalized salt, login by name and password',()=>{
+  const f=makeMock(),s=f.service, [alice,bob]=s.provision(['Алиса','Боб']);
+  const a=s.dispatch('inviteInfo',{invite:alice.invite}),b=s.dispatch('inviteInfo',{invite:bob.invite});
+  assert.equal(a.name,'Алиса');assert.notEqual(a.salt,b.salt);assert.throws(()=>s.dispatch('inviteInfo',{invite:'SM-'+'0'.repeat(32)}),/недействительно/);
+  const pw='моя секретная фраза',v=derive(pw,a.salt);
+  const session=s.dispatch('activatePassword',{invite:alice.invite,verifier:v});
+  assert.equal(s.dispatch('state',{},session.token).authMethod,'password');assert.throws(()=>s.dispatch('inviteInfo',{invite:alice.invite}),/использовано/);
+  assert.equal(s.dispatch('passwordInfo',{name:' аЛиСа '}).salt,a.salt);
+  assert.notEqual(s.dispatch('passwordInfo',{name:'Неизвестный'}).salt,a.salt);
+  const login=s.dispatch('loginPassword',{name:'АЛИСА',verifier:derive(pw,s.dispatch('passwordInfo',{name:'Алиса'}).salt)});
+  assert.equal(login.name,'Алиса');assert.notEqual(login.token,session.token);
+  assert.throws(()=>s.dispatch('login',{secret:v}),/ключ/);
+  assert.throws(()=>s.dispatch('loginPassword',{name:'Боб',verifier:v}),/Неверное имя/);
+  assert.ok(!JSON.stringify(f.tables).includes(pw));assert.ok(!JSON.stringify(f.tables).includes(v));
+});
+test('legacy migration preserves already active sessions, connections and all letters',()=>{
+  const f=fixture();f.choose(0,'Bob');f.choose(1,'Carol');f.choose(2,'Alice');
+  f.send(1,'santa','Письмо получателя');f.send(0,'santa','Старый вишлист');
+  const old=f.call(0,'state'),v=derive('новая длинная фраза',old.passwordSalt);
+  assert.equal(old.authMethod,'key');assert.throws(()=>f.service.dispatch('migratePassword',{verifier:v},f.key()),/Сессия/);
+  const updated=f.call(0,'migratePassword',{verifier:v});
+  assert.equal(updated.authMethod,'password');assert.deepEqual(updated.santa,old.santa);assert.deepEqual(updated.recipient,old.recipient);
+  assert.equal(f.call(0,'state').recipient.name,'Bob');assert.throws(()=>f.service.dispatch('login',{secret:f.accounts[0].secret}),/ключ/);
+  assert.throws(()=>f.call(0,'migratePassword',{verifier:f.key()}),/уже создан/);
+  const login=f.service.dispatch('loginPassword',{name:'Alice',verifier:v});
+  assert.deepEqual(f.service.dispatch('state',{},login.token).recipient,old.recipient);
+});
+test('password brute force limit and reset: fifth failure blocks further login temporarily',()=>{
+  const f=makeMock(),s=f.service,[p]=s.provision(['Алекс']);const a=s.dispatch('inviteInfo',{invite:p.invite}),v=derive('необычная фраза',a.salt);
+  s.dispatch('activatePassword',{invite:p.invite,verifier:v});
+  for(let i=0;i<5;i++)assert.throws(()=>s.dispatch('loginPassword',{name:p.name,verifier:f.key()}),/Неверное имя/);
+  assert.throws(()=>s.dispatch('loginPassword',{name:p.name,verifier:v}),/3 минуты/);
+  f.advance(180001);assert.equal(s.dispatch('loginPassword',{name:p.name,verifier:v}).name,p.name);
+  assert.equal(f.tables.Participants[0].passwordFailures,0);
+});
+test('reissue revokes password login and sessions without deleting assignments',()=>{
+  const f=fixture();f.choose(0,'Bob');const v=derive('длинный пароль',f.call(0,'state').passwordSalt);f.call(0,'migratePassword',{verifier:v});
+  const invite=f.service.reissue('Alice');assert.throws(()=>f.call(0,'state'),/Сессия/);
+  assert.throws(()=>f.service.dispatch('loginPassword',{name:'Alice',verifier:v}),/Неверное имя/);
+  const info=f.service.dispatch('inviteInfo',{invite:invite.invite}),next=derive('новый пароль',info.salt);
+  const auth=f.service.dispatch('activatePassword',{invite:invite.invite,verifier:next});assert.equal(f.service.dispatch('state',{},auth.token).recipient.name,'Bob');
+});

@@ -7,6 +7,11 @@ function createMailService_(store, crypto, now) {
   const invitePattern = /^SM-[A-F0-9]{32}$/;
   const clean = value => typeof value === 'string' ? value.trim() : '';
   const key = value => clean(value).toLowerCase();
+  const normalizedName = value => clean(value).normalize('NFC').toLowerCase();
+  const findName = name => rows('Participants').find(p=>normalizedName(p.name)===normalizedName(name));
+  const passwordSalt = p => hash('Santa Mail / password v2 / '+p.id);
+  const passwordHash = verifier => hash('Santa Mail / password verifier v2 / '+verifier);
+  const passwordFields = verifier => ({keyHash:passwordHash(verifier),authMethod:'password',passwordFailures:0,passwordRetryAt:0});
   const findUser = id => rows('Participants').find(p => p.id === id);
   const activeUser = token => {
     if (!keyPattern.test(key(token))) fail('Сессия истекла. Войди снова.');
@@ -20,6 +25,49 @@ function createMailService_(store, crypto, now) {
     store.insert('Sessions', {id:crypto.id(),userId:p.id,hash:hash(token),expiresAt:now()+30*86400000});
     return {token, name:p.name};
   };
+  const invitedUser = invite => {
+    invite=clean(invite).toUpperCase();
+    if(!invitePattern.test(invite))fail('Проверь код приглашения.');
+    const p=rows('Participants').find(p=>p.inviteHash===hash(invite)&&!p.keyHash);
+    if(!p)fail('Приглашение недействительно или уже использовано.');
+    return p;
+  };
+  const inviteInfo = data => {const p=invitedUser(data.invite);return {name:p.name,salt:passwordSalt(p)};};
+  const passwordInfo = data => {
+    const name=normalizedName(data.name);
+    if(!name||name.length>80)fail('Введи своё имя.');
+    const p=findName(name);
+    return {salt:p?passwordSalt(p):hash('Santa Mail / password v2 / unknown / '+name)};
+  };
+  const activatePassword = data => {
+    const verifier=key(data.verifier);
+    if(!keyPattern.test(verifier))fail('Не удалось создать пароль. Попробуй ещё раз.');
+    const p=invitedUser(data.invite);
+    store.update('Participants',{...p,inviteHash:'',...passwordFields(verifier)});
+    return session(p);
+  };
+  const loginPassword = data => {
+    const name=normalizedName(data.name), verifier=key(data.verifier);
+    if(!name||name.length>80||!keyPattern.test(verifier))fail('Неверное имя или пароль.');
+    const p=findName(name);
+    if(!p||p.authMethod!=='password')fail('Неверное имя или пароль.');
+    if((p.passwordRetryAt||0)>now())fail('Слишком много попыток. Попробуй через 3 минуты.');
+    if(p.keyHash!==passwordHash(verifier)){
+      const failures=(p.passwordRetryAt&&p.passwordRetryAt<=now()?0:(p.passwordFailures||0))+1;
+      store.update('Participants',{...p,passwordFailures:failures,passwordRetryAt:failures>=5?now()+180000:0});
+      fail('Неверное имя или пароль.');
+    }
+    if(p.passwordFailures||p.passwordRetryAt)store.update('Participants',{...p,passwordFailures:0,passwordRetryAt:0});
+    return session(p);
+  };
+  const migratePassword = (p,data) => {
+    if(p.authMethod==='password')fail('Пароль уже создан.');
+    const verifier=key(data.verifier);
+    if(!keyPattern.test(verifier))fail('Не удалось создать пароль. Попробуй ещё раз.');
+    // Preserve all existing assignments, letters and active sessions; retire the old recovery key.
+    store.update('Participants',{...p,...passwordFields(verifier)});
+    return state(findUser(p.id));
+  };
   const activate = (data) => {
     const invite = clean(data.invite).toUpperCase(); const secret = key(data.secret);
     if (!invitePattern.test(invite) || !keyPattern.test(secret)) fail('Проверь код приглашения.');
@@ -27,13 +75,13 @@ function createMailService_(store, crypto, now) {
     const p = participants.find(p => p.inviteHash === hash(invite) && !p.keyHash);
     if (!p) fail('Приглашение недействительно или уже использовано.');
     if (participants.some(q => q.keyHash === hash(secret))) fail('Создай новый личный ключ.');
-    store.update('Participants', {...p,inviteHash:'',keyHash:hash(secret)});
+    store.update('Participants', {...p,inviteHash:'',keyHash:hash(secret),authMethod:'key'});
     return session(p);
   };
   const login = data => {
     const secret = key(data.secret);
     if (!keyPattern.test(secret)) fail('Проверь личный ключ.');
-    const p = rows('Participants').find(p => p.keyHash === hash(secret));
+    const p = rows('Participants').find(p => p.authMethod!=='password' && p.keyHash === hash(secret));
     if (!p) fail('Проверь личный ключ.');
     return session(p);
   };
@@ -61,7 +109,7 @@ function createMailService_(store, crypto, now) {
     const all=assignments(), participants=rows('Participants'), messages=rows('Messages');
     const recipient=mailbox(p,'recipient',all,messages,participants);
     const santa=mailbox(p,'santa',all,messages,participants);
-    return {name:p.name,recipient,santa,choices:recipient.connected?[]:participants.filter(q=>q.id!==p.id).map(q=>({id:q.id,name:q.name}))};
+    return {name:p.name,authMethod:p.authMethod==='password'?'password':'key',passwordSalt:passwordSalt(p),recipient,santa,choices:recipient.connected?[]:participants.filter(q=>q.id!==p.id).map(q=>({id:q.id,name:q.name}))};
   };
   const choose = (p,data) => {
     const target=clean(data.recipientId), all=assignments();
@@ -95,11 +143,16 @@ function createMailService_(store, crypto, now) {
   };
   const dispatch=(action,data,token)=>{
     data=data&&typeof data==='object'?data:{};
+    if(action==='inviteInfo') return inviteInfo(data);
+    if(action==='passwordInfo') return passwordInfo(data);
+    if(action==='activatePassword') return activatePassword(data);
+    if(action==='loginPassword') return loginPassword(data);
     if(action==='activate') return activate(data);
     if(action==='login') return login(data);
     const p=activeUser(token);
     switch(action){
       case 'state': return state(p);
+      case 'migratePassword': return migratePassword(p,data);
       case 'selectRecipient': return choose(p,data);
       case 'sendMessage': return send(p,data);
       case 'markAsRead': return markRead(p,data);
@@ -129,7 +182,7 @@ function createMailService_(store, crypto, now) {
     const p=rows('Participants').find(q=>q.name.toLocaleLowerCase()===clean(name).normalize('NFC').toLocaleLowerCase());
     if(!p) fail('Участник не найден.');
     const invite='SM-'+crypto.token().slice(0,32).toUpperCase();
-    store.update('Participants',{...p,keyHash:'',inviteHash:hash(invite)});
+    store.update('Participants',{...p,keyHash:'',inviteHash:hash(invite),authMethod:'',passwordFailures:0,passwordRetryAt:0});
     rows('Sessions').filter(s=>s.userId===p.id).forEach(s=>store.remove('Sessions',s.id));
     return {name:p.name,invite};
   };
