@@ -80,3 +80,16 @@ test('retries cannot resurrect a deleted letter or evade the per-minute send lim
   for(let i=0;i<11;i++){const x=f.send(0,'recipient','temp');const last=x.recipient.messages.at(-1);f.call(0,'deleteMessage',{side:'recipient',messageId:last.id});}
   assert.throws(()=>f.send(0,'recipient','too many'),/Слишком много писем/);
 });
+
+test('message timestamps are private; sequence and unread counts still work',()=>{
+  const f=fixture();f.choose(0,'Bob');
+  f.send(0,'recipient','first');f.advance(86400000);f.send(1,'santa','second');f.advance(86400000);f.send(0,'recipient','third');
+  for(const [person,side] of [[0,'recipient'],[1,'santa']]){
+    const messages=f.call(person,'state')[side].messages;
+    assert.deepEqual(messages.map(m=>m.text),['first','second','third']);
+    for(const m of messages)assert.deepEqual(Object.keys(m).sort(),['fromMe','id','text']);
+    assert.equal(f.call(person,'markAsRead',{side,lastId:messages.at(-1).id})[side].unread,0);
+  }
+  assert.equal(f.tables.Messages.length,3);
+  assert.ok(f.tables.Messages.every(m=>Number.isFinite(m.sentAt)));
+});

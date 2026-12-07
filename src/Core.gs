@@ -100,8 +100,8 @@ function createMailService_(store, crypto, now) {
     const seen = p[seenField(side)] || 0;
     return {connected:true,
       name: side === 'recipient' ? participants.find(q=>q.id===a.recipientId).name : null,
-      // No assignment IDs, sender IDs or account metadata leave the server.
-      messages:list.map(m=>({id:m.id,fromMe:m.role===role(side),text:m.text,sentAt:new Date(m.sentAt).toISOString()})),
+      // No assignment IDs, sender IDs, timestamps or account metadata leave the server.
+      messages:list.map(m=>({id:m.id,fromMe:m.role===role(side),text:m.text})),
       unread:list.filter(m=>m.role!==role(side)&&m.seq>seen).length,
       newConnection:side==='santa'&&!p.santaConnectionSeen};
   };
