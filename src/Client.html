@@ -11,7 +11,191 @@
   const icon=name=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg'),u=document.createElementNS('http://www.w3.org/2000/svg','use');u.setAttribute('href','#i-'+name);s.append(u);s.setAttribute('aria-hidden','true');return s;};
   let token=read(local,SESSION), model=null, tab='santa', mode='activate', busy=false, toastTimer, selectedId='', lastSignature='', lastRenderTab='', failedRequest={santa:null,recipient:null};
   const drafts={santa:'',recipient:''};
-  let pendingInvite='', pendingAccount=null;
+  let pendingInvite='', pendingAccount=null, pendingDelete=null;
+  // Translate interface copy only — never participant names or message bodies.
+  const EN = {
+  "Открываем почту…": "Opening your mailbox…",
+  "РОЖДЕСТВЕНСКАЯ ПОЧТА": "CHRISTMAS MAIL",
+  "ТАЙНАЯ ПОЧТА • 2026": "SECRET MAIL • 2026",
+  "У каждого подарка": "Every gift",
+  "есть": "has",
+  "своя история.": "its own story.",
+  "Напиши о своих желаниях. Сохрани интригу. Подари немного новогоднего волшебства.": "Share your wishes. Keep the secret. Spread a little holiday magic.",
+  "С любовью, Санта": "With love, Santa",
+  "ДОБРО ПОЖАЛОВАТЬ": "WELCOME",
+  "Твоё письмо": "Your letter",
+  "уже ждёт.": "is waiting.",
+  "Закрытая почта для участников Тайного Санты. Войди, чтобы начать.": "Private mail for Secret Santa participants. Sign in to get started.",
+  "Тип входа": "Sign-in method",
+  "Первый вход": "First time here",
+  "Войти по паролю": "Sign in",
+  "Код приглашения": "Invitation code",
+  "Твоё имя": "Your name",
+  "Имя из списка участников": "Your name on the participant list",
+  "Приглашение для": "Invitation for",
+  "Пароль": "Password",
+  "Твой пароль": "Your password",
+  "Показать пароль": "Show password",
+  "Показать": "Show",
+  "Скрыть пароль": "Hide password",
+  "Скрыть": "Hide",
+  "Повтори пароль": "Repeat password",
+  "Организатор отправит тебе индивидуальный код.": "Your organizer will send you a personal invitation code.",
+  "Продолжить": "Continue",
+  "Раньше входил по длинному ключу?": "Previously signed in with a recovery key?",
+  "← Назад": "← Back",
+  "Твой Санта не увидит твоих данных для входа. Никому не сообщай свой пароль.": "Your Santa won't see your sign-in details. Never share your password.",
+  "Сделано для маленьких новогодних сюрпризов.": "Made for little holiday surprises.",
+  "ТАЙНАЯ ПОЧТА": "SECRET MAIL",
+  "Сезон 2026": "Season 2026",
+  "Уведомления": "Notifications",
+  "Выйти": "Sign out",
+  "Язык интерфейса": "Interface language",
+  "Вход теперь проще": "Signing in is easier now",
+  "Создай личный пароль. Длинный ключ больше не понадобится.": "Create a personal password. You won't need your old recovery key anymore.",
+  "Создать пароль": "Create password",
+  "ТВОЙ ПОЧТОВЫЙ ЯЩИК": "YOUR MAILBOX",
+  "Привет,": "Hi,",
+  "друг": "friend",
+  "Праздник ближе, чем кажется.": "The holidays are closer than you think.",
+  "ПОЧТА": "MAIL",
+  "Почтовые ящики": "Mailboxes",
+  "Мой Тайный Санта": "My Secret Santa",
+  "Ожидание подключения": "Waiting to connect",
+  "Мой получатель": "My recipient",
+  "Выбери получателя": "Choose your recipient",
+  "Письма — только для вас двоих.": "Letters are just for the two of you.",
+  "Личность твоего Тайного Санты не показывается в интерфейсе.": "Your Secret Santa's identity is hidden in the interface.",
+  "Сделано с теплом": "Made with love",
+  "Переписка": "Conversation",
+  "Личность скрыта": "Identity hidden",
+  "Ожидание": "Waiting",
+  "Подключён": "Connected",
+  "Твой получатель не видит, кто ты. Не раскрывай свою личность в письмах.": "Your recipient cannot see who you are. Keep your identity secret in your letters.",
+  "ПОЧТОВЫЙ ЯЩИК": "MAILBOX",
+  "ШАГ 01 / 01": "STEP 01 / 01",
+  "Кому ты даришь подарок?": "Who are you giving a gift to?",
+  "Выбери человека, которого ты уже вытянул при жеребьёвке. Мы не проводим новый розыгрыш.": "Choose the person you already drew. We're not doing another draw.",
+  "Твой получатель": "Your recipient",
+  "Выбери имя": "Choose a name",
+  "Подтвердить выбор": "Confirm recipient",
+  "После подтверждения изменить выбор самостоятельно нельзя.": "You cannot change your recipient after confirming.",
+  "Новое письмо": "New letter",
+  "Дорогой Санта…": "Dear Santa…",
+  "Отправить письмо": "Send letter",
+  "Можно отправлять сколько угодно писем и добавлять ссылки на подарки.": "Send as many letters as you like, and include links to gifts.",
+  "Закрыть": "Close",
+  "ПОСЛЕДНЯЯ ПРОВЕРКА": "FINAL CHECK",
+  "Это точно": "Are you sure it's",
+  "После подтверждения получатель узнает, что его Санта подключился, но не увидит твоего имени.": "Your recipient will know their Santa has connected, but won't see your name.",
+  "Да, подтвердить": "Yes, confirm",
+  "Отмена": "Cancel",
+  "ЛИЧНЫЙ ДОСТУП": "PERSONAL ACCESS",
+  "Придумай пароль.": "Create a password.",
+  "В следующий раз входи по своему имени и паролю. Все письма и получатель сохранятся. Старый длинный ключ перестанет работать.": "Next time, sign in with your name and password. Your letters and recipient will stay the same. Your old recovery key will stop working.",
+  "Новый пароль": "New password",
+  "Не менее 10 символов": "At least 10 characters",
+  "Сохранить пароль": "Save password",
+  "Позже": "Later",
+  "ВХОДЯЩИЕ": "INBOX",
+  "УДАЛЕНИЕ ПИСЬМА": "DELETE LETTER",
+  "Удалить сообщение?": "Delete this message?",
+  "Сообщение исчезнет из обеих переписок. Отменить удаление нельзя.": "This message will disappear from both conversations. This cannot be undone.",
+  "Удалить у всех": "Delete for everyone",
+  "Удалить сообщение": "Delete message",
+  "Сообщение удалено.": "Message deleted.",
+  "Можно удалить только своё сообщение.": "You can only delete your own messages.",
+  "64 символа из личного ключа": "The 64 characters of your recovery key",
+  "В твоём почтовом ящике есть новые события.": "There are new updates in your mailbox.",
+  "Введи своё имя и пароль.": "Enter your name and password.",
+  "Войди по старому ключу, чтобы создать пароль в своей почте.": "Sign in with your old key to create a password in your mailbox.",
+  "Выбор по результатам жеребьёвки": "Choose based on the original draw",
+  "Используй своё имя и пароль, созданный при первом входе.": "Use your name and the password you created when you first signed in.",
+  "Как только он подтвердит тебя в качестве своего получателя, здесь откроется переписка.": "When your Santa confirms you as their recipient, you can begin writing here.",
+  "Когда получатель напишет пожелания, они появятся здесь. Можешь задать ему вопрос.": "Your recipient's wishes will appear here. You can ask them a question.",
+  "Личный ключ": "Recovery key",
+  "Маленькие письма. Большие сюрпризы.": "Little letters. Big surprises.",
+  "НОВОЕ ПИСЬМО": "NEW LETTER",
+  "Напиши анонимное письмо получателю…": "Write an anonymous letter to your recipient…",
+  "Напиши первое письмо.": "Write your first letter.",
+  "Не удалось восстановить соединение. Обнови страницу или войди снова.": "Could not restore the connection. Refresh the page or sign in again.",
+  "Не удалось выполнить действие.": "Something went wrong. Please try again.",
+  "Нет связи с почтой. Попробуй ещё раз.": "Could not connect to the mailbox. Please try again.",
+  "Новые письма от твоего Тайного Санты:": "New letters from your Secret Santa:",
+  "Новых уведомлений пока нет.": "No new notifications yet.",
+  "Открой сайт в современном браузере по защищённой ссылке.": "Open the website in a modern browser using its secure link.",
+  "Открыть почту": "Open mailbox",
+  "Пароли не совпадают.": "Passwords do not match.",
+  "Пароль должен содержать от 10 до 128 символов.": "Your password must be 10–128 characters long.",
+  "Пароль не может состоять только из пробелов.": "Your password cannot consist only of spaces.",
+  "Пароль создан. Теперь входи по имени и паролю.": "Password created. You can now sign in with your name and password.",
+  "Письмо доставлено в почтовый ящик.": "Letter delivered to the mailbox.",
+  "Пока нет писем.": "No letters yet.",
+  "Получатель подтверждён.": "Recipient confirmed.",
+  "Почта недоступна. Открой опубликованное веб-приложение.": "The mailbox is unavailable. Open the published web app.",
+  "Придумай пароль от 10 символов. В следующий раз войдёшь по имени и паролю.": "Create a password with at least 10 characters. Next time, sign in with your name and password.",
+  "Проверь формат кода: SM- и 32 символа.": "Check the code format: SM- followed by 32 characters.",
+  "Расскажи, что тебе хотелось бы получить. Можно написать несколько писем.": "Tell Santa what you'd like to receive. You can send more than one letter.",
+  "Санта подключён": "Santa connected",
+  "Создать пароль и войти": "Create password and sign in",
+  "Тайный Санта": "Secret Santa",
+  "Твой Санта ещё в пути.": "Your Santa is on the way.",
+  "Твой Тайный Санта подключился!": "Your Secret Santa has connected!",
+  "Твой Тайный Санта подключился! Напиши ему письмо.": "Your Secret Santa has connected! Write them a letter.",
+  "Ты": "You",
+  "Ты вышел из почты.": "You signed out.",
+  "У тебя новое письмо!": "You have a new letter!",
+  "Введи своё имя.": "Enter your name.",
+  "Имена должны содержать от 1 до 80 символов.": "Names must be 1–80 characters long.",
+  "Не удалось отправить письмо. Повтори попытку.": "Could not send the letter. Please try again.",
+  "Не удалось подтвердить выбор. Проверь результат жеребьёвки.": "Could not confirm your recipient. Check the original draw.",
+  "Не удалось создать пароль. Попробуй ещё раз.": "Could not create the password. Please try again.",
+  "Неверное имя или пароль.": "Incorrect name or password.",
+  "Неизвестное действие.": "Unknown action.",
+  "Неизвестный почтовый ящик.": "Unknown mailbox.",
+  "Пароль уже создан.": "A password has already been created.",
+  "Письмо должно содержать от 1 до 2500 символов.": "Your letter must be 1–2500 characters long.",
+  "Письмо не найдено.": "Letter not found.",
+  "Почтовый ящик пока не подключён.": "The mailbox is not connected yet.",
+  "Приглашение недействительно или уже использовано.": "This invitation is invalid or has already been used.",
+  "Проверь код приглашения.": "Check your invitation code.",
+  "Проверь личный ключ.": "Check your recovery key.",
+  "Сессия истекла. Войди снова.": "Your session has expired. Sign in again.",
+  "Слишком много писем за минуту. Попробуй чуть позже.": "Too many letters in one minute. Please try again later.",
+  "Слишком много попыток. Попробуй через 3 минуты.": "Too many attempts. Please try again in 3 minutes.",
+  "Создай новый личный ключ.": "Create a new recovery key.",
+  "Ты уже подтвердил получателя.": "You have already confirmed your recipient.",
+  "Участник не найден.": "Participant not found.",
+  "Не удалось связаться с почтой. Попробуй ещё раз.": "Could not connect to the mailbox. Please try again."
+};
+  const LANG_KEY='santa-mail-lang-v1';
+  let lang=read(local,LANG_KEY)==='en'?'en':'ru';
+  const t=value=>{
+    if(lang!=='en'||typeof value!=='string')return value;
+    const trimmed=value.trim();return Object.hasOwn(EN,trimmed)?value.replace(trimmed,EN[trimmed]):value;
+  };
+  const sayUI=(id,value)=>say(id,t(value));
+  const bindings=[];
+  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+  while(walker.nextNode()){
+    const node=walker.currentNode,value=node.nodeValue;
+    if(!node.parentElement.closest('script,style,svg')&&Object.hasOwn(EN,value.trim()))bindings.push({node,value});
+  }
+  for(const node of document.querySelectorAll('[aria-label],[title],[placeholder]'))for(const attr of ['aria-label','title','placeholder']){
+    const value=node.getAttribute(attr);if(value&&Object.hasOwn(EN,value.trim()))bindings.push({node,value,attr});
+  }
+  let authErrorText='',passwordErrorText='',toastText='';
+  function applyLanguage(){
+    document.documentElement.lang=lang;
+    for(const b of bindings){if(!b.node.isConnected)continue;if(b.attr)b.node.setAttribute(b.attr,t(b.value));else b.node.nodeValue=t(b.value);}
+    for(const b of document.querySelectorAll('[data-lang]'))b.setAttribute('aria-pressed',String(b.dataset.lang===lang));
+    if(mode)renderAuthCopy();
+    if(model){lastSignature='';render();}
+    if(!$('authError').hidden)sayUI('authError',authErrorText);
+    if(!$('passwordError').hidden)sayUI('passwordError',passwordErrorText);
+    if(!$('toast').hidden)sayUI('toast',toastText);
+  }
+
   const validPassword=(password,confirmation)=>{
     if(password.length<10||password.length>128)throw new Error('Пароль должен содержать от 10 до 128 символов.');
     if(password!==confirmation)throw new Error('Пароли не совпадают.');
@@ -28,8 +212,8 @@
     if(!window.google||!google.script||!google.script.run){reject(new Error('Почта недоступна. Открой опубликованное веб-приложение.'));return;}
     google.script.run.withSuccessHandler(r=>r&&r.ok?resolve(r.data):reject(new Error(r?.error||'Не удалось выполнить действие.'))).withFailureHandler(()=>reject(new Error('Нет связи с почтой. Попробуй ещё раз.'))).rpc(action,data,token);
   });
-  function toast(text,error=false){clearTimeout(toastTimer);say('toast',text);$('toast').classList.toggle('error',error);show('toast',true);toastTimer=setTimeout(()=>show('toast',false),4500);}
-  function loading(value){busy=value;for(const id of ['authSubmit','authInput','activateTab','loginTab','authName','authPassword','authConfirm','showPasswordBtn','legacyLoginBtn','authBackBtn','passwordSubmit','newPassword','newPasswordConfirm','openPasswordBtn','confirmBtn','logoutBtn'])$(id).disabled=value;syncControls();}
+  function toast(text,error=false){clearTimeout(toastTimer);toastText=text;sayUI('toast',text);$('toast').classList.toggle('error',error);show('toast',true);toastTimer=setTimeout(()=>show('toast',false),4500);}
+  function loading(value){busy=value;for(const id of ['authSubmit','authInput','activateTab','loginTab','authName','authPassword','authConfirm','showPasswordBtn','legacyLoginBtn','authBackBtn','passwordSubmit','newPassword','newPasswordConfirm','openPasswordBtn','confirmBtn','logoutBtn','deleteConfirmBtn'])$(id).disabled=value;syncControls();}
   function syncControls(){$('chooseBtn').disabled=busy||!$('recipientSelect').value;$('sendBtn').disabled=busy||!$('draft').value.trim()||!model?.[tab]?.connected;}
   function loginMode(value){
     mode=value;const activate=value==='activate',setup=value==='setup',login=value==='login',legacy=value==='legacy';
@@ -40,16 +224,21 @@
     show('authPasswordGroup',login||setup);show('authConfirmGroup',setup);show('legacyLoginBtn',login);show('authBackBtn',setup||legacy);
     $('authInput').required=activate||legacy;$('authName').required=login;$('authPassword').required=login||setup;$('authConfirm').required=setup;
     $('authInput').value='';$('authName').value='';$('authPassword').value='';$('authConfirm').value='';
-    $('authInput').type=legacy?'password':'text';$('authInput').placeholder=legacy?'64 символа из личного ключа':'SM-…';
-    $('authInput').autocapitalize=legacy?'off':'characters';say('authLabel',legacy?'Личный ключ':'Код приглашения');
+    $('authInput').type=legacy?'password':'text';$('authInput').autocapitalize=legacy?'off':'characters';
     $('authPassword').type='password';$('authPassword').autocomplete=setup?'new-password':'current-password';
-    $('authPassword').placeholder=setup?'Не менее 10 символов':'Твой пароль';say('showPasswordBtn','Показать');$('showPasswordBtn').setAttribute('aria-label','Показать пароль');say('authAccountName',setup?pendingAccount.name:'');
-    say('authSubmitLabel',activate?'Продолжить':setup?'Создать пароль и войти':'Открыть почту');
-    say('authHint',activate?'Организатор отправит тебе индивидуальный код.':setup?'Придумай пароль от 10 символов. В следующий раз войдёшь по имени и паролю.':legacy?'Войди по старому ключу, чтобы создать пароль в своей почте.':'Используй своё имя и пароль, созданный при первом входе.');
-    show('authError',false);
+    renderAuthCopy();show('authError',false);
+  }
+  function renderAuthCopy(){
+    const activate=mode==='activate',setup=mode==='setup',legacy=mode==='legacy';
+    $('authInput').placeholder=legacy?t('64 символа из личного ключа'):'SM-…';sayUI('authLabel',legacy?'Личный ключ':'Код приглашения');
+    $('authPassword').placeholder=t(setup?'Не менее 10 символов':'Твой пароль');
+    const visible=$('authPassword').type==='text';sayUI('showPasswordBtn',visible?'Скрыть':'Показать');$('showPasswordBtn').setAttribute('aria-label',t(visible?'Скрыть пароль':'Показать пароль'));
+    say('authAccountName',setup&&pendingAccount?pendingAccount.name:'');
+    sayUI('authSubmitLabel',activate?'Продолжить':setup?'Создать пароль и войти':'Открыть почту');
+    sayUI('authHint',activate?'Организатор отправит тебе индивидуальный код.':setup?'Придумай пароль от 10 символов. В следующий раз войдёшь по имени и паролю.':legacy?'Войди по старому ключу, чтобы создать пароль в своей почте.':'Используй своё имя и пароль, созданный при первом входе.');
   }
   function resetToAuth(){token='';model=null;lastSignature='';lastRenderTab='';write(local,SESSION,'');drafts.santa=drafts.recipient='';failedRequest={santa:null,recipient:null};$('draft').value='';show('app',false);show('loading',false);show('auth',true);loginMode('login');}
-  function authError(e){say('authError',e.message);show('authError',true);}
+  function authError(e){authErrorText=e.message;sayUI('authError',e.message);show('authError',true);}
   function expireOrToast(e){if(e.message.includes('Сессия истекла')){resetToAuth();authError(e);}else toast(e.message,true);}
   function saveToken(value){token=value;write(local,SESSION,token);}
   function startApp(data){model=data;tab=data.recipient.connected?'santa':'recipient';lastSignature='';lastRenderTab='';show('loading',false);show('auth',false);show('app',true);render();}
@@ -58,36 +247,36 @@
   function render(keepSelect=true){
     if(!model)return;
     show('passwordBanner',model.authMethod==='key');
-    say('welcomeName',model.name);say('userAvatar',Array.from(model.name)[0]?.toUpperCase()||'✧');const total=counts(model.santa)+counts(model.recipient);say('welcomeText', total?'В твоём почтовом ящике есть новые события.':'Маленькие письма. Большие сюрпризы.');badge('bellCount',total);badge('santaBadge',counts(model.santa));badge('recipientBadge',counts(model.recipient));
-    say('santaStatus',model.santa.connected?'Санта подключён':'Ожидание подключения');say('recipientStatus',model.recipient.connected?model.recipient.name:'Выбери получателя');
+    say('welcomeName',model.name);say('userAvatar',Array.from(model.name)[0]?.toUpperCase()||'✧');const total=counts(model.santa)+counts(model.recipient);sayUI('welcomeText', total?'В твоём почтовом ящике есть новые события.':'Маленькие письма. Большие сюрпризы.');badge('bellCount',total);badge('santaBadge',counts(model.santa));badge('recipientBadge',counts(model.recipient));
+    sayUI('santaStatus',model.santa.connected?'Санта подключён':'Ожидание подключения');say('recipientStatus',model.recipient.connected?model.recipient.name:t('Выбери получателя'));
     for(const side of ['santa','recipient']){const b=$(side==='santa'?'navSanta':'navRecipient');b.classList.toggle('active',tab===side);b.setAttribute('aria-current',tab===side?'page':'false');}
     const box=model[tab], isSanta=tab==='santa';const chosen=tab==='recipient'&&!box.connected;
-    say('conversationTitle',isSanta?'Мой Тайный Санта':box.connected?box.name:'Мой получатель');say('conversationSubtitle',isSanta?'Личность скрыта':box.connected?'Твой получатель':'Выбор по результатам жеребьёвки');$('conversationAvatar').replaceChildren(icon(isSanta?'mail':'gift'));
-    const status=$('connectionBadge');status.replaceChildren(document.createElement('span'),document.createTextNode(box.connected?' Подключён':' Ожидание'));status.classList.toggle('connected',box.connected);
+    say('conversationTitle',isSanta?t('Мой Тайный Санта'):box.connected?box.name:t('Мой получатель'));sayUI('conversationSubtitle',isSanta?'Личность скрыта':box.connected?'Твой получатель':'Выбор по результатам жеребьёвки');$('conversationAvatar').replaceChildren(icon(isSanta?'mail':'gift'));
+    const status=$('connectionBadge');status.replaceChildren(document.createElement('span'),document.createTextNode(t(box.connected?' Подключён':' Ожидание')));status.classList.toggle('connected',box.connected);
     show('conversationNotice',!isSanta&&box.connected);show('chooseState',chosen);show('emptyState',!chosen&&!box.messages.length);show('messageList',box.messages.length>0);show('composer',box.connected);
-    if(chosen){const select=$('recipientSelect'),saved=keepSelect?select.value:'';const opts=[new Option('Выбери имя',''),...model.choices.map(p=>new Option(p.name,p.id))];select.replaceChildren(...opts);if(model.choices.some(p=>p.id===saved))select.value=saved;}
-    else if(!box.messages.length){say('emptyEyebrow',box.connected?'НОВОЕ ПИСЬМО':'ПОЧТОВЫЙ ЯЩИК');say('emptyTitle',box.connected?(isSanta?'Напиши первое письмо.':'Пока нет писем.'):'Твой Санта ещё в пути.');say('emptyText',box.connected?(isSanta?'Расскажи, что тебе хотелось бы получить. Можно написать несколько писем.':'Когда получатель напишет пожелания, они появятся здесь. Можешь задать ему вопрос.'):'Как только он подтвердит тебя в качестве своего получателя, здесь откроется переписка.');}
-    const signature=box.messages.map(m=>m.id).join('|');const tabChanged=lastRenderTab!==tab;
+    if(chosen){const select=$('recipientSelect'),saved=keepSelect?select.value:'';const opts=[new Option(t('Выбери имя'),''),...model.choices.map(p=>new Option(p.name,p.id))];select.replaceChildren(...opts);if(model.choices.some(p=>p.id===saved))select.value=saved;}
+    else if(!box.messages.length){sayUI('emptyEyebrow',box.connected?'НОВОЕ ПИСЬМО':'ПОЧТОВЫЙ ЯЩИК');sayUI('emptyTitle',box.connected?(isSanta?'Напиши первое письмо.':'Пока нет писем.'):'Твой Санта ещё в пути.');sayUI('emptyText',box.connected?(isSanta?'Расскажи, что тебе хотелось бы получить. Можно написать несколько писем.':'Когда получатель напишет пожелания, они появятся здесь. Можешь задать ему вопрос.'):'Как только он подтвердит тебя в качестве своего получателя, здесь откроется переписка.');}
+    const signature=lang+'|'+box.messages.map(m=>m.id).join('|');const tabChanged=lastRenderTab!==tab;
     if(tabChanged||signature!==lastSignature){
       const body=$('conversationBody'),nearBottom=body.scrollHeight-body.scrollTop-body.clientHeight<100;const list=$('messageList');list.replaceChildren();let prevDay='';
-      const dateFmt=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',timeZone:'Asia/Almaty'}),timeFmt=new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Almaty'});
+      const dateFmt=new Intl.DateTimeFormat(lang==='en'?'en-GB':'ru-RU',{day:'numeric',month:'long',timeZone:'Asia/Almaty'}),timeFmt=new Intl.DateTimeFormat(lang==='en'?'en-GB':'ru-RU',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Almaty'});
       for(const m of box.messages){const d=new Date(m.sentAt),day=dateFmt.format(d);if(day!==prevDay){const div=document.createElement('div');div.className='date-divider';div.textContent=day;list.append(div);prevDay=day;}
-        const article=document.createElement('article');article.className='message'+(m.fromMe?' mine':'');const meta=document.createElement('div');meta.className='message-meta';meta.textContent=(m.fromMe?'Ты':isSanta?'Тайный Санта':box.name)+' · '+timeFmt.format(d);const bubble=document.createElement('div');bubble.className='message-bubble';appendText(bubble,m.text);article.append(meta,bubble);list.append(article);}
+        const article=document.createElement('article');article.className='message'+(m.fromMe?' mine':'');const meta=document.createElement('div');meta.className='message-meta';meta.textContent=(m.fromMe?t('Ты'):isSanta?t('Тайный Санта'):box.name)+' · '+timeFmt.format(d);if(m.fromMe){const del=document.createElement('button');del.type='button';del.className='message-delete';del.title=t('Удалить сообщение');del.setAttribute('aria-label',t('Удалить сообщение'));del.append(icon('trash'));del.addEventListener('click',()=>openDelete(m.id,tab));meta.append(del);}const bubble=document.createElement('div');bubble.className='message-bubble';appendText(bubble,m.text);article.append(meta,bubble);list.append(article);}
       lastSignature=signature;lastRenderTab=tab;if(tabChanged||nearBottom)requestAnimationFrame(()=>{body.scrollTop=body.scrollHeight;});
     }
-    if(tabChanged){$('draft').value=drafts[tab];$('draft').placeholder=isSanta?'Дорогой Санта…':'Напиши анонимное письмо получателю…';}
+    if(tabChanged){$('draft').value=drafts[tab];}$('draft').placeholder=t(isSanta?'Дорогой Санта…':'Напиши анонимное письмо получателю…');
     say('charCount',$('draft').value.length+' / 2500');syncControls();if($('notificationsDialog').open)renderNotifications();
   }
   function appendText(parent,text){const regex=/https?:\/\/[^\s<>"']+/gi;let offset=0;for(const match of text.matchAll(regex)){parent.append(document.createTextNode(text.slice(offset,match.index)));try{const url=new URL(match[0]);if(!['http:','https:'].includes(url.protocol))throw new Error();const a=document.createElement('a');a.href=url.href;a.textContent=match[0];a.target='_blank';a.rel='noopener noreferrer';parent.append(a);}catch{parent.append(document.createTextNode(match[0]));}offset=match.index+match[0].length;}parent.append(document.createTextNode(text.slice(offset)));}
   function switchTab(side){if(!model||!['santa','recipient'].includes(side))return;drafts[tab]=$('draft').value;tab=side;render(false);void markRead();}
   function update(data,announce=false){const before=model;model=data;if(announce&&before){if(data.santa.newConnection&&!before.santa.connected)toast('Твой Тайный Санта подключился!');else if(data.santa.unread>before.santa.unread||data.recipient.unread>before.recipient.unread)toast('У тебя новое письмо!');}render();}
-  async function markRead(){if(!model||busy||document.hidden||$('passwordDialog').open||$('notificationsDialog').open)return;const side=tab,box=model[side];if(!box.connected||(!box.unread&&!box.newConnection))return;loading(true);try{update(await rpc('markAsRead',{side,lastId:box.messages.at(-1)?.id||''}));}catch(e){if(e.message.includes('Сессия истекла'))expireOrToast(e);}finally{loading(false);if(tab!==side)void markRead();}}
+  async function markRead(){if(!model||busy||document.hidden||$('passwordDialog').open||$('notificationsDialog').open||$('deleteDialog').open)return;const side=tab,box=model[side];if(!box.connected||(!box.unread&&!box.newConnection))return;loading(true);try{update(await rpc('markAsRead',{side,lastId:box.messages.at(-1)?.id||''}));}catch(e){if(e.message.includes('Сессия истекла'))expireOrToast(e);}finally{loading(false);if(tab!==side)void markRead();}}
   async function refresh(){if(!token||!model||busy||document.hidden)return;loading(true);try{update(await rpc('state'),true);}catch(e){if(e.message.includes('Сессия истекла'))expireOrToast(e);}finally{loading(false);void markRead();}}
-  function renderNotifications(){const list=$('notificationsList');list.replaceChildren();const items=[];if(model.santa.newConnection)items.push(['santa','gift','Твой Тайный Санта подключился! Напиши ему письмо.']);if(model.santa.unread)items.push(['santa','mail','Новые письма от твоего Тайного Санты: '+model.santa.unread]);if(model.recipient.unread)items.push(['recipient','mail','Новые письма от '+model.recipient.name+': '+model.recipient.unread]);if(!items.length){const p=document.createElement('p');p.textContent='Новых уведомлений пока нет.';list.append(p);return;}for(const [side,glyph,text] of items){const b=document.createElement('button');b.type='button';b.className='notification-item';b.append(icon(glyph),document.createTextNode(text));b.addEventListener('click',()=>{$('notificationsDialog').close();switchTab(side);});list.append(b);}}
+  function renderNotifications(){const list=$('notificationsList');list.replaceChildren();const items=[];if(model.santa.newConnection)items.push(['santa','gift',t('Твой Тайный Санта подключился! Напиши ему письмо.')]);if(model.santa.unread)items.push(['santa','mail',t('Новые письма от твоего Тайного Санты:')+' '+model.santa.unread]);if(model.recipient.unread)items.push(['recipient','mail',(lang==='en'?'New letters from ':'Новые письма от ')+model.recipient.name+': '+model.recipient.unread]);if(!items.length){const p=document.createElement('p');p.textContent=t('Новых уведомлений пока нет.');list.append(p);return;}for(const [side,glyph,text] of items){const b=document.createElement('button');b.type='button';b.className='notification-item';b.append(icon(glyph),document.createTextNode(text));b.addEventListener('click',()=>{$('notificationsDialog').close();switchTab(side);});list.append(b);}}
   $('activateTab').addEventListener('click',()=>loginMode('activate'));$('loginTab').addEventListener('click',()=>loginMode('login'));
   $('legacyLoginBtn').addEventListener('click',()=>loginMode('legacy'));
   $('authBackBtn').addEventListener('click',()=>loginMode(mode==='setup'?'activate':'login'));
-  $('showPasswordBtn').addEventListener('click',()=>{const p=$('authPassword'),visible=p.type==='password';p.type=visible?'text':'password';say('showPasswordBtn',visible?'Скрыть':'Показать');$('showPasswordBtn').setAttribute('aria-label',visible?'Скрыть пароль':'Показать пароль');});
+  $('showPasswordBtn').addEventListener('click',()=>{const p=$('authPassword'),visible=p.type==='password';p.type=visible?'text':'password';sayUI('showPasswordBtn',visible?'Скрыть':'Показать');$('showPasswordBtn').setAttribute('aria-label',t(visible?'Скрыть пароль':'Показать пароль'));});
   $('authForm').addEventListener('submit',async e=>{
     e.preventDefault();if(busy)return;show('authError',false);loading(true);
     try{
@@ -118,13 +307,28 @@
   $('passwordForm').addEventListener('submit',async e=>{e.preventDefault();if(busy||model?.authMethod!=='key')return;show('passwordError',false);loading(true);try{
     const password=$('newPassword').value;validPassword(password,$('newPasswordConfirm').value);const verifier=await deriveVerifier(password,model.passwordSalt);
     update(await rpc('migratePassword',{verifier}));$('passwordDialog').close();toast('Пароль создан. Теперь входи по имени и паролю.');
-  }catch(err){say('passwordError',err.message);show('passwordError',true);}finally{loading(false);void markRead();}});
+  }catch(err){passwordErrorText=err.message;sayUI('passwordError',err.message);show('passwordError',true);}finally{loading(false);void markRead();}});
   $('passwordDialog').addEventListener('close',()=>{$('newPassword').value='';$('newPasswordConfirm').value='';void markRead();});
   $('navSanta').addEventListener('click',()=>switchTab('santa'));$('navRecipient').addEventListener('click',()=>switchTab('recipient'));
   $('recipientSelect').addEventListener('change',syncControls);$('chooseBtn').addEventListener('click',()=>{const select=$('recipientSelect');selectedId=select.value;if(!selectedId)return;say('confirmName',select.selectedOptions[0].textContent);$('confirmDialog').showModal();});
   $('confirmBtn').addEventListener('click',async()=>{if(busy||!selectedId)return;loading(true);try{update(await rpc('selectRecipient',{recipientId:selectedId}));$('confirmDialog').close();toast('Получатель подтверждён.');}catch(e){$('confirmDialog').close();expireOrToast(e);}finally{loading(false);void markRead();}});
   $('draft').addEventListener('input',()=>{drafts[tab]=$('draft').value;if(failedRequest[tab]?.text!==drafts[tab].trim())failedRequest[tab]=null;say('charCount',drafts[tab].length+' / 2500');syncControls();});
   $('composer').addEventListener('submit',async e=>{e.preventDefault();if(busy)return;const side=tab,text=$('draft').value.trim();if(!text)return;const request=failedRequest[side]||{text,requestId:randomHex(16)};failedRequest[side]=request;loading(true);try{const data=await rpc('sendMessage',{side,text,requestId:request.requestId});if(drafts[side].trim()===text){drafts[side]='';if(tab===side)$('draft').value='';}failedRequest[side]=null;update(data);if(tab===side)requestAnimationFrame(()=>{$('conversationBody').scrollTop=$('conversationBody').scrollHeight;});toast('Письмо доставлено в почтовый ящик.');}catch(err){expireOrToast(err);}finally{loading(false);void markRead();}});
+  function openDelete(messageId,side){
+    if(!model||busy||!model[side]?.messages.some(m=>m.id===messageId&&m.fromMe))return;
+    pendingDelete={messageId,side};$('deleteDialog').showModal();
+  }
+  $('deleteConfirmBtn').addEventListener('click',async()=>{
+    if(busy||!pendingDelete)return;const request=pendingDelete;
+    loading(true);try{update(await rpc('deleteMessage',request));$('deleteDialog').close();toast('Сообщение удалено.');}
+    catch(e){$('deleteDialog').close();expireOrToast(e);}finally{loading(false);void markRead();}
+  });
+  $('deleteDialog').addEventListener('close',()=>{pendingDelete=null;void markRead();});
+  for(const b of document.querySelectorAll('[data-lang]'))b.addEventListener('click',()=>{
+    if(b.dataset.lang===lang)return;
+    lang=b.dataset.lang==='en'?'en':'ru';write(local,LANG_KEY,lang);applyLanguage();
+  });
+  applyLanguage();
   $('notificationsBtn').addEventListener('click',()=>{if(!model)return;renderNotifications();$('notificationsDialog').showModal();});$('notificationsDialog').addEventListener('close',()=>void markRead());
   document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.close).close()));
   $('logoutBtn').addEventListener('click',async()=>{if(busy)return;loading(true);try{await rpc('logout');resetToAuth();toast('Ты вышел из почты.');}catch(e){expireOrToast(e);}finally{loading(false);}});

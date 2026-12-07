@@ -12,6 +12,6 @@ test('HTTP integration: separate sessions, selection, multiple private letters',
     assert.notEqual(a.token,b.token);const state=(await rpc('state',{},a.token)).data;const id=state.choices.find(p=>p.name===invites[1].name).id;
     assert.equal((await rpc('selectRecipient',{recipientId:id},a.token)).ok,true);const bState=(await rpc('state',{},b.token)).data;assert.equal(bState.santa.newConnection,true);assert.equal(bState.santa.name,null);
     for(const text of ['Книга','Настольная игра'])assert.equal((await rpc('sendMessage',{side:'santa',text,requestId:randomBytes(16).toString('hex')},b.token)).ok,true);
-    const aInbox=(await rpc('state',{},a.token)).data;assert.equal(aInbox.recipient.messages.length,2);assert.equal(aInbox.santa.messages.length,0);assert.equal((await rpc('state',{},key())).ok,false);
+    const aInbox=(await rpc('state',{},a.token)).data;assert.equal(aInbox.recipient.messages.length,2);assert.equal(aInbox.santa.messages.length,0);const first=aInbox.recipient.messages[0];assert.equal((await rpc('deleteMessage',{side:'recipient',messageId:first.id},a.token)).ok,false);assert.equal((await rpc('deleteMessage',{side:'santa',messageId:first.id},b.token)).ok,true);assert.equal((await rpc('state',{},a.token)).data.recipient.messages.length,1);assert.equal((await rpc('state',{},key())).ok,false);
   }finally{child.kill();}
 });

@@ -52,3 +52,31 @@ test('reissue revokes password login and sessions without deleting assignments',
   const info=f.service.dispatch('inviteInfo',{invite:invite.invite}),next=derive('новый пароль',info.salt);
   const auth=f.service.dispatch('activatePassword',{invite:invite.invite,verifier:next});assert.equal(f.service.dispatch('state',{},auth.token).recipient.name,'Bob');
 });
+
+test('delete own letter for both parties: preserve sequence, remove text, update unread, reject other users and mailboxes',()=>{
+  const f=fixture();f.choose(0,'Bob');f.choose(2,'Alice');f.send(1,'santa','keep');f.send(1,'santa','delete me');f.send(0,'santa','private');
+  const before=f.call(1,'state'),first=before.santa.messages[0],second=before.santa.messages[1];
+  assert.equal(f.call(0,'state').recipient.unread,2);
+  assert.throws(()=>f.call(0,'deleteMessage',{side:'recipient',messageId:second.id}),/только своё/);
+  assert.throws(()=>f.call(2,'deleteMessage',{side:'recipient',messageId:second.id}),/только своё/);
+  assert.throws(()=>f.call(1,'deleteMessage',{side:'recipient',messageId:second.id}),/не подключён/);
+  assert.throws(()=>f.service.dispatch('deleteMessage',{side:'santa',messageId:second.id},f.key()),/Сессия/);
+  const updated=f.call(1,'deleteMessage',{side:'santa',messageId:second.id});
+  assert.deepEqual(updated.santa.messages.map(m=>m.id),[first.id]);
+  const receiver=f.call(0,'state');assert.equal(receiver.recipient.unread,1);assert.deepEqual(receiver.recipient.messages.map(m=>m.text),['keep']);
+  assert.equal(f.call(0,'state').santa.messages[0].text,'private');
+  const tombstone=f.tables.Messages.find(m=>m.id===second.id);assert.equal(tombstone.deleted,true);assert.equal(tombstone.text,'');
+  assert.equal(f.call(1,'deleteMessage',{side:'santa',messageId:second.id}).santa.messages.length,1);
+  // A read receipt which races deletion remains valid, and a new message has a greater sequence.
+  f.call(0,'markAsRead',{side:'recipient',lastId:second.id});f.send(1,'santa','new');
+  assert.equal(f.call(0,'state').recipient.unread,1);
+  assert.ok(f.tables.Messages.find(m=>m.text==='new').seq>tombstone.seq);
+});
+test('retries cannot resurrect a deleted letter or evade the per-minute send limit',()=>{
+  const f=fixture();f.choose(0,'Bob');const requestId=f.requestId();
+  const sent=f.send(0,'recipient','to delete',requestId),id=sent.recipient.messages[0].id;
+  f.call(0,'deleteMessage',{side:'recipient',messageId:id});
+  f.send(0,'recipient','retry',requestId);assert.equal(f.call(0,'state').recipient.messages.length,0);
+  for(let i=0;i<11;i++){const x=f.send(0,'recipient','temp');const last=x.recipient.messages.at(-1);f.call(0,'deleteMessage',{side:'recipient',messageId:last.id});}
+  assert.throws(()=>f.send(0,'recipient','too many'),/Слишком много писем/);
+});

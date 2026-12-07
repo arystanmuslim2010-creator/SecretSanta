@@ -96,7 +96,7 @@ function createMailService_(store, crypto, now) {
   const mailbox = (p, side, all, messages, participants) => {
     const a = direction(p,side,all);
     if (!a) return {connected:false,name:null,messages:[],unread:0,newConnection:false};
-    const list = messages.filter(m => m.assignmentId === a.id).sort((x,y)=>x.seq-y.seq);
+    const list = messages.filter(m => m.assignmentId === a.id && !m.deleted).sort((x,y)=>x.seq-y.seq);
     const seen = p[seenField(side)] || 0;
     return {connected:true,
       name: side === 'recipient' ? participants.find(q=>q.id===a.recipientId).name : null,
@@ -132,6 +132,16 @@ function createMailService_(store, crypto, now) {
     store.insert('Messages',{id:crypto.id(),assignmentId:a.id,role:role(side),text,requestId,seq:list.reduce((n,m)=>Math.max(n,m.seq),0)+1,sentAt:now()});
     return state(p);
   };
+  const deleteMessage = (p,data) => {
+    const side=clean(data.side), a=direction(p,side,assignments());
+    if(!a)fail('Почтовый ящик пока не подключён.');
+    const id=clean(data.messageId);
+    const m=rows('Messages').find(m=>m.id===id&&m.assignmentId===a.id&&m.role===role(side));
+    if(!m)fail('Можно удалить только своё сообщение.');
+    // Keep a non-content tombstone for monotonic sequence numbers, read receipts and request deduplication.
+    if(!m.deleted)store.update('Messages',{...m,text:'',deleted:true,deletedAt:now()});
+    return state(p);
+  };
   const markRead = (p,data) => {
     const side=clean(data.side), a=direction(p,side,assignments());
     if(!a) return state(p);
@@ -155,6 +165,7 @@ function createMailService_(store, crypto, now) {
       case 'migratePassword': return migratePassword(p,data);
       case 'selectRecipient': return choose(p,data);
       case 'sendMessage': return send(p,data);
+      case 'deleteMessage': return deleteMessage(p,data);
       case 'markAsRead': return markRead(p,data);
       case 'logout': {const s=rows('Sessions').find(s=>s.hash===hash(key(token))); if(s)store.remove('Sessions',s.id);return {ok:true};}
       default: fail('Неизвестное действие.');
