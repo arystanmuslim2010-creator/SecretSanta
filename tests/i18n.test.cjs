@@ -18,3 +18,13 @@ test('English dictionary covers server errors, auth validation, dynamic mailbox 
   for(const phrase of new Set(dynamic))assert.ok(en[phrase], 'Untranslated dynamic copy: '+phrase);
   new vm.Script(client.replace(/^<script>\s*/,'').replace(/<\/script>\s*$/,''));
 });
+
+test('recipient privacy UI renders generic labels and clears the temporary name',()=>{
+  assert.ok(!/\b(?:model\.recipient|box)\.name\b/.test(client),'Recipient names must never be rendered in normal mail UI');
+  assert.match(client,/setTimeout\(closeReveal,15000\)/);
+  assert.match(client,/say\('revealedName',''\)/);
+  assert.match(client,/recipientSelect'\)\.replaceChildren\(\)/);
+  assert.match(html,/id="recipientRevealBar"[^>]*hidden/);
+  assert.match(html,/id="revealedView" hidden/);
+  assert.match(client,/recipient\.revealRemaining>0/);
+});

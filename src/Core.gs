@@ -93,13 +93,16 @@ function createMailService_(store, crypto, now) {
   };
   const role = side => side === 'santa' ? 'recipient' : 'santa';
   const seenField = side => side === 'santa' ? 'seenSanta' : 'seenRecipient';
-  const mailbox = (p, side, all, messages, participants) => {
+  const MAX_RECIPIENT_REVEALS = 3;
+  const revealCount = p => Math.min(MAX_RECIPIENT_REVEALS, Math.max(0, Number.isInteger(p.recipientRevealCount) ? p.recipientRevealCount : 0));
+  const mailbox = (p, side, all, messages) => {
     const a = direction(p,side,all);
     if (!a) return {connected:false,name:null,messages:[],unread:0,newConnection:false};
     const list = messages.filter(m => m.assignmentId === a.id && !m.deleted).sort((x,y)=>x.seq-y.seq);
     const seen = p[seenField(side)] || 0;
     return {connected:true,
-      name: side === 'recipient' ? participants.find(q=>q.id===a.recipientId).name : null,
+      name:null,
+      ...(side==='recipient'?{revealRemaining:MAX_RECIPIENT_REVEALS-revealCount(p)}:{}),
       // No assignment IDs, sender IDs, timestamps or account metadata leave the server.
       messages:list.map(m=>({id:m.id,fromMe:m.role===role(side),text:m.text})),
       unread:list.filter(m=>m.role!==role(side)&&m.seq>seen).length,
@@ -107,8 +110,8 @@ function createMailService_(store, crypto, now) {
   };
   const state = p => {
     const all=assignments(), participants=rows('Participants'), messages=rows('Messages');
-    const recipient=mailbox(p,'recipient',all,messages,participants);
-    const santa=mailbox(p,'santa',all,messages,participants);
+    const recipient=mailbox(p,'recipient',all,messages);
+    const santa=mailbox(p,'santa',all,messages);
     return {name:p.name,authMethod:p.authMethod==='password'?'password':'key',passwordSalt:passwordSalt(p),recipient,santa,choices:recipient.connected?[]:participants.filter(q=>q.id!==p.id).map(q=>({id:q.id,name:q.name}))};
   };
   const choose = (p,data) => {
@@ -118,6 +121,17 @@ function createMailService_(store, crypto, now) {
     if(target===p.id || !findUser(target) || all.some(a=>a.recipientId===target)) fail('Не удалось подтвердить выбор. Проверь результат жеребьёвки.');
     store.insert('Assignments',{id:crypto.id(),santaId:p.id,recipientId:target,createdAt:now()});
     return state(p);
+  };
+  // All non-state RPC calls run under the existing script lock; the count belongs to the account, not the session.
+  const revealRecipient = p => {
+    const a=direction(p,'recipient',assignments());
+    if(!a)fail('Сначала выбери получателя.');
+    const count=revealCount(p);
+    if(count>=MAX_RECIPIENT_REVEALS)fail('Все три просмотра имени использованы.');
+    const target=findUser(a.recipientId);
+    if(!target)fail('Участник не найден.');
+    store.update('Participants',{...p,recipientRevealCount:count+1});
+    return {name:target.name,remaining:MAX_RECIPIENT_REVEALS-count-1};
   };
   const send = (p,data) => {
     const side=clean(data.side), a=direction(p,side,assignments());
@@ -164,6 +178,7 @@ function createMailService_(store, crypto, now) {
       case 'state': return state(p);
       case 'migratePassword': return migratePassword(p,data);
       case 'selectRecipient': return choose(p,data);
+      case 'revealRecipient': return revealRecipient(p);
       case 'sendMessage': return send(p,data);
       case 'deleteMessage': return deleteMessage(p,data);
       case 'markAsRead': return markRead(p,data);

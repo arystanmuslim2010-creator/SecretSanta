@@ -2,11 +2,11 @@ const test=require('node:test'),assert=require('node:assert/strict');const {make
 function fixture(){const mock=makeMock(),svc=mock.service;const invites=svc.provision(['Alice','Bob','Carol','Dave']);const accounts=invites.map(i=>{const secret=mock.key(),result=svc.dispatch('activate',{invite:i.invite,secret});return {...result,secret,invite:i.invite};});const call=(i,action,data={})=>svc.dispatch(action,data,accounts[i].token);const target=(i,name)=>call(i,'state').choices.find(p=>p.name===name)?.id;const choose=(i,name)=>call(i,'selectRecipient',{recipientId:target(i,name)});const send=(i,side,text,requestId=mock.requestId())=>call(i,'sendMessage',{side,text,requestId});return {...mock,accounts,call,target,choose,send};}
 test('one-time invite and recovery key / separate sessions',()=>{const f=fixture();assert.throws(()=>f.service.dispatch('activate',{invite:f.accounts[0].invite,secret:f.key()}),/использовано/);assert.throws(()=>f.service.dispatch('login',{secret:f.key()}),/ключ/);const s=f.service.dispatch('login',{secret:f.accounts[0].secret});assert.notEqual(s.token,f.accounts[0].token);assert.equal(f.service.dispatch('state',{},s.token).name,'Alice');});
 test('reject unauthenticated requests and setup dispatch',()=>{const f=fixture();for(const action of ['state','selectRecipient','sendMessage','markAsRead','logout','provision','reissue'])assert.throws(()=>f.service.dispatch(action,{},f.key()),/Сессия/);assert.throws(()=>f.call(0,'provision'),/Неизвестное/);});
-test('assignment uniqueness & no self selection',()=>{const f=fixture();const self=f.tables.Participants[0].id;assert.throws(()=>f.call(0,'selectRecipient',{recipientId:self}),/Не удалось/);f.choose(0,'Bob');assert.throws(()=>f.choose(2,'Bob'),/Не удалось/);assert.throws(()=>f.call(0,'selectRecipient',{recipientId:f.tables.Participants[2].id}),/уже подтвердил/);assert.equal(f.call(0,'state').recipient.name,'Bob');});
+test('assignment uniqueness & no self selection',()=>{const f=fixture();const self=f.tables.Participants[0].id;assert.throws(()=>f.call(0,'selectRecipient',{recipientId:self}),/Не удалось/);f.choose(0,'Bob');assert.throws(()=>f.choose(2,'Bob'),/Не удалось/);assert.throws(()=>f.call(0,'selectRecipient',{recipientId:f.tables.Participants[2].id}),/уже подтвердил/);assert.equal(f.call(0,'state').recipient.connected,true);});
 test('anonymous inbox, connection notice, repeated letters and two isolated conversations',()=>{const f=fixture();f.choose(0,'Bob');f.choose(2,'Alice');f.choose(1,'Carol');const bob=f.call(1,'state');assert.equal(bob.santa.connected,true);assert.equal(bob.santa.newConnection,true);assert.equal(bob.santa.name,null);assert.ok(!JSON.stringify(bob.santa).includes(f.tables.Participants[0].id));assert.ok(!JSON.stringify(bob.santa).includes('Alice'));f.send(1,'santa','First wish https://example.com');f.send(1,'santa','Second wish');f.send(0,'recipient','Clarifying question');f.send(0,'santa','Private wish for Carol');const a=f.call(0,'state');assert.equal(a.recipient.messages.length,3);assert.equal(a.recipient.messages[0].fromMe,false);assert.equal(a.recipient.unread,2);assert.equal(a.santa.messages.length,1);assert.equal(a.santa.messages[0].fromMe,true);assert.equal(f.call(1,'state').santa.messages.length,3);assert.ok(!JSON.stringify(f.call(1,'state')).includes('Private wish'));assert.equal(f.call(3,'state').santa.messages.length,0);assert.equal(f.call(3,'state').recipient.messages.length,0);});
 test('reject arbitrary directions and message IDs / read only own mailbox',()=>{const f=fixture();f.choose(0,'Bob');f.choose(2,'Alice');f.send(0,'recipient','Private A');f.send(0,'santa','Private C');assert.throws(()=>f.send(3,'santa','Intrude'),/не подключён/);assert.throws(()=>f.send(0,'wrong','Intrude'),/Неизвестный/);const other=f.call(0,'state').santa.messages[0].id;assert.throws(()=>f.call(1,'markAsRead',{side:'santa',lastId:other}),/не найдено/);const m=f.call(1,'state').santa.messages[0];const read=f.call(1,'markAsRead',{side:'santa',lastId:m.id});assert.equal(read.santa.unread,0);assert.equal(read.santa.newConnection,false);});
 test('message deduplication, limit, raw text safe in storage',()=>{const f=fixture();f.choose(0,'Bob');const request=f.requestId();f.send(0,'recipient','=IMPORTXML("x") <script>alert(1)</script>',request);f.send(0,'recipient','duplicate',request);assert.equal(f.call(1,'state').santa.messages.length,1);assert.equal(f.call(1,'state').santa.messages[0].text,'=IMPORTXML("x") <script>alert(1)</script>');assert.throws(()=>f.send(0,'recipient','  '),/2500/);assert.throws(()=>f.send(0,'recipient','x'.repeat(2501)),/2500/);});
-test('logout, expiry, invite recovery revoke sessions without changing assignment',()=>{const f=fixture();f.choose(0,'Bob');f.call(0,'logout');assert.throws(()=>f.call(0,'state'),/Сессия/);const session=f.service.dispatch('login',{secret:f.accounts[0].secret});const invite=f.service.reissue('Alice');assert.throws(()=>f.service.dispatch('state',{},session.token),/Сессия/);assert.throws(()=>f.service.dispatch('login',{secret:f.accounts[0].secret}),/ключ/);const s=f.service.dispatch('activate',{invite:invite.invite,secret:f.key()});assert.equal(f.service.dispatch('state',{},s.token).recipient.name,'Bob');f.advance(31*86400000);assert.throws(()=>f.service.dispatch('state',{},s.token),/Сессия/);});
+test('logout, expiry, invite recovery revoke sessions without changing assignment',()=>{const f=fixture();f.choose(0,'Bob');f.call(0,'logout');assert.throws(()=>f.call(0,'state'),/Сессия/);const session=f.service.dispatch('login',{secret:f.accounts[0].secret});const invite=f.service.reissue('Alice');assert.throws(()=>f.service.dispatch('state',{},session.token),/Сессия/);assert.throws(()=>f.service.dispatch('login',{secret:f.accounts[0].secret}),/ключ/);const s=f.service.dispatch('activate',{invite:invite.invite,secret:f.key()});assert.equal(f.service.dispatch('state',{},s.token).recipient.connected,true);f.advance(31*86400000);assert.throws(()=>f.service.dispatch('state',{},s.token),/Сессия/);});
 test('provision rejects duplicate names atomically before writes',()=>{const f=fixture();assert.throws(()=>f.service.provision(['New','alice']),/Повторяющееся/);assert.equal(f.tables.Participants.length,4);});
 
 const derive=(password,salt)=>require('node:crypto').pbkdf2Sync(password,Buffer.from(salt,'hex'),310000,32,'sha256').toString('hex');
@@ -32,7 +32,7 @@ test('legacy migration preserves already active sessions, connections and all le
   assert.equal(old.authMethod,'key');assert.throws(()=>f.service.dispatch('migratePassword',{verifier:v},f.key()),/Сессия/);
   const updated=f.call(0,'migratePassword',{verifier:v});
   assert.equal(updated.authMethod,'password');assert.deepEqual(updated.santa,old.santa);assert.deepEqual(updated.recipient,old.recipient);
-  assert.equal(f.call(0,'state').recipient.name,'Bob');assert.throws(()=>f.service.dispatch('login',{secret:f.accounts[0].secret}),/ключ/);
+  assert.equal(f.call(0,'state').recipient.connected,true);assert.throws(()=>f.service.dispatch('login',{secret:f.accounts[0].secret}),/ключ/);
   assert.throws(()=>f.call(0,'migratePassword',{verifier:f.key()}),/уже создан/);
   const login=f.service.dispatch('loginPassword',{name:'Alice',verifier:v});
   assert.deepEqual(f.service.dispatch('state',{},login.token).recipient,old.recipient);
@@ -50,7 +50,7 @@ test('reissue revokes password login and sessions without deleting assignments',
   const invite=f.service.reissue('Alice');assert.throws(()=>f.call(0,'state'),/Сессия/);
   assert.throws(()=>f.service.dispatch('loginPassword',{name:'Alice',verifier:v}),/Неверное имя/);
   const info=f.service.dispatch('inviteInfo',{invite:invite.invite}),next=derive('новый пароль',info.salt);
-  const auth=f.service.dispatch('activatePassword',{invite:invite.invite,verifier:next});assert.equal(f.service.dispatch('state',{},auth.token).recipient.name,'Bob');
+  const auth=f.service.dispatch('activatePassword',{invite:invite.invite,verifier:next});assert.equal(f.service.dispatch('state',{},auth.token).recipient.connected,true);
 });
 
 test('delete own letter for both parties: preserve sequence, remove text, update unread, reject other users and mailboxes',()=>{
@@ -92,4 +92,26 @@ test('message timestamps are private; sequence and unread counts still work',()=
   }
   assert.equal(f.tables.Messages.length,3);
   assert.ok(f.tables.Messages.every(m=>Number.isFinite(m.sentAt)));
+});
+
+test('recipient identity is hidden in all normal state and each account has three total name reveals',()=>{
+  const f=fixture();
+  assert.throws(()=>f.call(0,'revealRecipient'),/Сначала выбери/);
+  assert.throws(()=>f.service.dispatch('revealRecipient',{},f.key()),/Сессия/);
+  f.choose(0,'Bob');f.choose(1,'Carol');
+  const initial=f.call(0,'state');assert.equal(initial.recipient.name,null);assert.deepEqual(Array.from(initial.choices),[]);assert.equal(initial.recipient.revealRemaining,3);
+  assert.ok(!JSON.stringify(initial).includes('"Bob"'));
+  f.send(0,'recipient','hello');assert.ok(!JSON.stringify(f.call(0,'state')).includes('"Bob"'));
+  for(let i=2;i>=0;i--){
+    const reveal=f.call(0,'revealRecipient',{recipientId:f.tables.Participants[2].id});
+    assert.equal(reveal.name,'Bob');assert.equal(reveal.remaining,i);
+    const refreshed=f.call(0,'state');assert.equal(refreshed.recipient.revealRemaining,i);assert.equal(refreshed.recipient.name,null);
+  }
+  assert.throws(()=>f.call(0,'revealRecipient'),/Все три/);
+  const secondSession=f.service.dispatch('login',{secret:f.accounts[0].secret});
+  assert.throws(()=>f.service.dispatch('revealRecipient',{},secondSession.token),/Все три/);
+  const reissue=f.service.reissue('Alice'),session=f.service.dispatch('activate',{invite:reissue.invite,secret:f.key()});
+  assert.throws(()=>f.service.dispatch('revealRecipient',{},session.token),/Все три/);
+  assert.equal(f.service.dispatch('state',{},session.token).recipient.messages.length,1);
+  assert.equal(f.call(1,'state').recipient.revealRemaining,3);assert.equal(f.call(1,'revealRecipient').name,'Carol');
 });
