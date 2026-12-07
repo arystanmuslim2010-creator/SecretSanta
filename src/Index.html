@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="light">
+  <?!= include_('Styles'); ?>
+</head>
+<body>
+  <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v9h14v-9M12 8H7.5a2.5 2.5 0 1 1 2.5-2.5L12 8Zm0 0h4.5A2.5 2.5 0 1 0 14 5.5L12 8Z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m20 6-11 11-5-5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-7-7 7 7-7 7"/></symbol>
+    <symbol id="i-exit" viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3m12-9h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3 14 9l6 3-6 2-2 7-2-7-6-2 6-3 2-6ZM5 3v4M3 5h4M19 17v4m-2-2h4"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m18 6-12 12M6 6l12 12"/></symbol>
+  </svg>
+  <div id="loading" class="boot"><span class="spinner"></span><span>Открываем почту…</span></div>
+  <main id="auth" class="auth-shell" hidden>
+    <section class="auth-hero">
+      <div class="hero-snow" aria-hidden="true"></div>
+      <div class="brand hero-brand"><span class="brand-mark"><svg><use href="#i-mail"/></svg></span><span>Santa Mail<small>РОЖДЕСТВЕНСКАЯ ПОЧТА</small></span></div>
+      <div class="hero-content">
+        <div class="eyebrow hero-eyebrow"><span></span> ТАЙНАЯ ПОЧТА • 2026</div>
+        <h1>У каждого подарка<br>есть <em>своя история.</em></h1>
+        <p>Напиши о своих желаниях. Сохрани интригу. Подари немного новогоднего волшебства.</p>
+        <div class="hero-art" aria-hidden="true">
+          <svg viewBox="0 0 480 300" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="grain" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="2" cy="4" r=".5" fill="#94754b" opacity=".2"/></pattern><linearGradient id="paper" x2="1" y2="1"><stop stop-color="#fff8e6"/><stop offset="1" stop-color="#d8bf91"/></linearGradient></defs><circle cx="240" cy="152" r="137" fill="none" stroke="#c8ad74" stroke-opacity=".18"/><circle cx="240" cy="152" r="118" fill="none" stroke="#c8ad74" stroke-opacity=".12" stroke-dasharray="3 7"/><g stroke="#c8ad74" stroke-width="1.2" fill="none" opacity=".7"><path d="M74 142 74 162M64 152h20M406 82v20m-10-10h20M363 252v16m-8-8h16M124 42v16m-8-8h16"/><path d="m90 230 6-6m-6 0 6 6M397 199l8-8m-8 0 8 8"/><path d="M63 239Q104 143 160 90M417 233Q371 143 323 97"/><path d="M78 206l-17-20m30-3-11-28m28 3-2-29m19 11 7-30m13 12 14-27M404 206l17-20m-30-3 11-28m-28 3 2-29m-19 11-7-30m-13 12-14-27"/></g><g transform="translate(240 159) rotate(-9)"><rect x="-131" y="-79" width="262" height="158" rx="4" fill="#0b201a" opacity=".5" transform="translate(5 13)"/><rect x="-131" y="-79" width="262" height="158" rx="4" fill="url(#paper)"/><rect x="-131" y="-79" width="262" height="158" rx="4" fill="url(#grain)"/><path d="M-130-77 0 21 130-77M-130 77-45 0M130 77 45 0" stroke="#baa175" stroke-width="1.5" fill="none"/><path d="M-130-77 0 21 130-77Z" fill="#e9d7b2" stroke="#baa175" stroke-width="1.5"/><g transform="translate(0 18)"><path d="M-26 0C-29-13-16-23-6-24 9-30 25-19 26-7 34 8 16 27 3 25-12 29-30 14-26 0Z" fill="#8d3b3c"/><circle r="19" fill="#a34b46" stroke="#73302c" stroke-width="1.4"/><path d="M0-13 4-4 13-3 6 3 8 12 0 7-8 12-6 3-13-3-4-4Z" fill="#e6c68c"/></g></g><text x="240" y="291" fill="#d5c196" text-anchor="middle" font-size="9" letter-spacing="4" font-family="Georgia,serif">SPECIAL DELIVERY • NORTH POLE</text></svg>
+        </div>
+      </div>
+      <div class="hero-foot"><span>PRIVATE POST • NO. 001</span><span>С любовью, Санта</span></div>
+    </section>
+    <section class="auth-content">
+      <div class="auth-card">
+        <div class="mini-brand"><svg><use href="#i-mail"/></svg> Santa Mail</div>
+        <div class="eyebrow">ДОБРО ПОЖАЛОВАТЬ</div>
+        <h2>Твоё письмо<br>уже ждёт.</h2>
+        <p class="muted">Закрытая почта для участников Тайного Санты. Войди, чтобы начать.</p>
+        <div class="switcher" role="tablist" aria-label="Тип входа"><button type="button" id="activateTab" class="selected" role="tab" aria-selected="true">Первый вход</button><button type="button" id="loginTab" role="tab" aria-selected="false">Уже есть ключ</button></div>
+        <form id="authForm">
+          <label id="authLabel" for="authInput">Код приглашения</label>
+          <input id="authInput" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="SM-…" required maxlength="80">
+          <p id="authHint" class="hint">Организатор отправит тебе индивидуальный код.</p>
+          <p id="authError" class="form-error" role="alert" hidden></p>
+          <button class="btn btn-primary full" id="authSubmit" type="submit"><span>Открыть почту</span><svg><use href="#i-arrow"/></svg></button>
+        </form>
+        <div class="trust"><svg><use href="#i-lock"/></svg><span>Твой Санта не увидит твоих данных для входа. Не передавай свой ключ другим.</span></div>
+      </div>
+      <div class="auth-foot">Сделано для маленьких новогодних сюрпризов. <span>✧</span></div>
+    </section>
+  </main>
+  <div id="app" class="app-shell" hidden>
+    <header class="topbar"><div class="topbar-inner"><div class="brand"><span class="brand-mark"><svg><use href="#i-mail"/></svg></span><span>Santa Mail<small>ТАЙНАЯ ПОЧТА</small></span></div><div class="top-actions"><span class="season"><span class="season-dot"></span> Сезон 2026</span><button class="icon-btn bell-btn" id="notificationsBtn" aria-label="Уведомления"><svg><use href="#i-bell"/></svg><span id="bellCount" class="counter" hidden>0</span></button><span class="top-divider"></span><span id="userAvatar" class="avatar small-avatar">A</span><button class="icon-btn" id="logoutBtn" aria-label="Выйти" title="Выйти"><svg><use href="#i-exit"/></svg></button></div></div></header>
+    <main class="workspace">
+      <section class="welcome"><div><div class="eyebrow"><span></span> ТВОЙ ПОЧТОВЫЙ ЯЩИК</div><h1>Привет, <span id="welcomeName">друг</span><span class="welcome-period">.</span></h1><p id="welcomeText">Праздник ближе, чем кажется.</p></div><div class="welcome-decoration" aria-hidden="true"><svg viewBox="0 0 140 96"><g transform="translate(70 48) rotate(-14)"><rect x="-48" y="-30" width="96" height="60" rx="3" fill="#f6ebd1" stroke="#b9a27a"/><path d="M-48-30 0 8 48-30M-48 30-16-1M48 30 16-1" stroke="#b9a27a" fill="none"/><circle cy="6" r="11" fill="#993e3c"/><path d="M0 0 1.5 4 6 5 2 8 3 12 0 9-3 12-2 8-6 5-1.5 4Z" fill="#e8d3a7"/></g><path d="M120 10v12m-6-6h12M20 72v12m-6-6h12" stroke="#cfb77d" stroke-width="1.4"/></svg></div></section>
+      <div class="mail-layout"><aside class="sidebar"><div class="side-heading"><div class="eyebrow">ПОЧТА</div><span class="side-count">02</span></div><nav class="mailboxes" aria-label="Почтовые ящики"><button id="navSanta" class="mailbox" data-tab="santa"><span class="mailbox-icon santa-icon"><svg><use href="#i-mail"/></svg></span><span class="mailbox-info"><strong>Мой Тайный Санта</strong><span id="santaStatus">Ожидание подключения</span></span><span id="santaBadge" class="bubble-count" hidden></span></button><button id="navRecipient" class="mailbox" data-tab="recipient"><span class="mailbox-icon recipient-icon"><svg><use href="#i-gift"/></svg></span><span class="mailbox-info"><strong>Мой получатель</strong><span id="recipientStatus">Выбери получателя</span></span><span id="recipientBadge" class="bubble-count" hidden></span></button></nav><div class="privacy-card"><span class="privacy-icon"><svg><use href="#i-lock"/></svg></span><strong>Письма — только для вас двоих.</strong><p>Личность твоего Тайного Санты не показывается в интерфейсе.</p><span class="privacy-seal">✧ NORTH POLE POST</span></div><div class="sidebar-foot">Сделано с теплом <span>♥</span></div></aside>
+      <section class="conversation" aria-label="Переписка"><header class="conversation-header"><div id="conversationAvatar" class="avatar conversation-avatar"><svg><use href="#i-mail"/></svg></div><div class="conversation-identity"><h2 id="conversationTitle">Мой Тайный Санта</h2><p id="conversationSubtitle">Личность скрыта</p></div><span id="connectionBadge" class="status-pill"><span></span> Ожидание</span></header>
+        <div id="conversationNotice" class="conversation-notice" hidden><svg><use href="#i-lock"/></svg><span>Твой получатель не видит, кто ты. Не раскрывай свою личность в письмах.</span></div>
+        <div id="conversationBody" class="conversation-body">
+          <div id="emptyState" class="empty-state" hidden><div class="empty-art" aria-hidden="true"><span class="empty-star">✧</span><div class="envelope"><div class="envelope-flap"></div><span class="wax">✦</span></div><span class="empty-star second">✧</span></div><div class="eyebrow" id="emptyEyebrow">ПОЧТОВЫЙ ЯЩИК</div><h3 id="emptyTitle"></h3><p id="emptyText"></p></div>
+          <div id="chooseState" class="choose-state" hidden><div class="choose-icon"><svg><use href="#i-gift"/></svg></div><div class="eyebrow">ШАГ 01 / 01</div><h3>Кому ты даришь подарок?</h3><p>Выбери человека, которого ты уже вытянул при жеребьёвке. Мы не проводим новый розыгрыш.</p><label for="recipientSelect">Твой получатель</label><select id="recipientSelect"><option value="">Выбери имя</option></select><button class="btn btn-primary full" id="chooseBtn" disabled>Подтвердить выбор <svg><use href="#i-arrow"/></svg></button><p class="hint">После подтверждения изменить выбор самостоятельно нельзя.</p></div>
+          <div id="messageList" class="message-list" role="log" aria-live="polite" aria-relevant="additions" hidden></div>
+        </div>
+        <form class="composer" id="composer" hidden><label class="sr-only" for="draft">Новое письмо</label><textarea id="draft" rows="3" maxlength="2500" placeholder="Дорогой Санта…"></textarea><div class="composer-actions"><span id="charCount">0 / 2500</span><button type="submit" class="btn btn-primary send-btn" id="sendBtn" disabled><span>Отправить письмо</span><svg><use href="#i-send"/></svg></button></div><div class="composer-hint">Можно отправлять сколько угодно писем и добавлять ссылки на подарки.</div></form>
+      </section></div></main>
+  </div>
+  <dialog id="confirmDialog" class="modal"><div class="modal-inner"><button class="icon-btn modal-close" data-close="confirmDialog" aria-label="Закрыть"><svg><use href="#i-x"/></svg></button><span class="modal-icon"><svg><use href="#i-gift"/></svg></span><div class="eyebrow">ПОСЛЕДНЯЯ ПРОВЕРКА</div><h2>Это точно <span id="confirmName"></span>?</h2><p>После подтверждения получатель узнает, что его Санта подключился, но не увидит твоего имени.</p><button id="confirmBtn" class="btn btn-primary full">Да, подтвердить <svg><use href="#i-check"/></svg></button><button class="btn btn-secondary full" data-close="confirmDialog">Отмена</button></div></dialog>
+  <dialog id="keyDialog" class="modal"><div class="modal-inner"><span class="modal-icon"><svg><use href="#i-lock"/></svg></span><div class="eyebrow">ЛИЧНЫЙ ДОСТУП</div><h2>Сохрани свой ключ.</h2><p>Это твой новый ключ для входа с другого устройства. Приглашение больше не работает. Никому не показывай ключ.</p><code id="recoveryKey" class="recovery-key"></code><button class="btn btn-secondary full" id="copyKeyBtn"><svg><use href="#i-copy"/></svg> Скопировать ключ</button><button class="btn btn-primary full" id="ackKeyBtn">Я сохранил ключ <svg><use href="#i-check"/></svg></button></div></dialog>
+  <dialog id="notificationsDialog" class="modal"><div class="modal-inner"><button class="icon-btn modal-close" data-close="notificationsDialog" aria-label="Закрыть"><svg><use href="#i-x"/></svg></button><div class="eyebrow">ВХОДЯЩИЕ</div><h2>Уведомления</h2><div id="notificationsList" class="notification-list"></div></div></dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <?!= include_('Client'); ?>
+</body>
+</html>
