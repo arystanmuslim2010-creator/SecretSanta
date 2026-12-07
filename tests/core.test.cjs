@@ -3,8 +3,8 @@ function fixture(){const mock=makeMock(),svc=mock.service;const invites=svc.prov
 test('one-time invite and recovery key / separate sessions',()=>{const f=fixture();assert.throws(()=>f.service.dispatch('activate',{invite:f.accounts[0].invite,secret:f.key()}),/использовано/);assert.throws(()=>f.service.dispatch('login',{secret:f.key()}),/ключ/);const s=f.service.dispatch('login',{secret:f.accounts[0].secret});assert.notEqual(s.token,f.accounts[0].token);assert.equal(f.service.dispatch('state',{},s.token).name,'Alice');});
 test('reject unauthenticated requests and setup dispatch',()=>{const f=fixture();for(const action of ['state','selectRecipient','sendMessage','markAsRead','logout','provision','reissue'])assert.throws(()=>f.service.dispatch(action,{},f.key()),/Сессия/);assert.throws(()=>f.call(0,'provision'),/Неизвестное/);});
 test('assignment uniqueness & no self selection',()=>{const f=fixture();const self=f.tables.Participants[0].id;assert.throws(()=>f.call(0,'selectRecipient',{recipientId:self}),/Не удалось/);f.choose(0,'Bob');assert.throws(()=>f.choose(2,'Bob'),/Не удалось/);assert.throws(()=>f.call(0,'selectRecipient',{recipientId:f.tables.Participants[2].id}),/уже подтвердил/);assert.equal(f.call(0,'state').recipient.connected,true);});
-test('anonymous inbox, connection notice, repeated letters and two isolated conversations',()=>{const f=fixture();f.choose(0,'Bob');f.choose(2,'Alice');f.choose(1,'Carol');const bob=f.call(1,'state');assert.equal(bob.santa.connected,true);assert.equal(bob.santa.newConnection,true);assert.equal(bob.santa.name,null);assert.ok(!JSON.stringify(bob.santa).includes(f.tables.Participants[0].id));assert.ok(!JSON.stringify(bob.santa).includes('Alice'));f.send(1,'santa','First wish https://example.com');f.send(1,'santa','Second wish');f.send(0,'recipient','Clarifying question');f.send(0,'santa','Private wish for Carol');const a=f.call(0,'state');assert.equal(a.recipient.messages.length,3);assert.equal(a.recipient.messages[0].fromMe,false);assert.equal(a.recipient.unread,2);assert.equal(a.santa.messages.length,1);assert.equal(a.santa.messages[0].fromMe,true);assert.equal(f.call(1,'state').santa.messages.length,3);assert.ok(!JSON.stringify(f.call(1,'state')).includes('Private wish'));assert.equal(f.call(3,'state').santa.messages.length,0);assert.equal(f.call(3,'state').recipient.messages.length,0);});
-test('reject arbitrary directions and message IDs / read only own mailbox',()=>{const f=fixture();f.choose(0,'Bob');f.choose(2,'Alice');f.send(0,'recipient','Private A');f.send(0,'santa','Private C');assert.throws(()=>f.send(3,'santa','Intrude'),/не подключён/);assert.throws(()=>f.send(0,'wrong','Intrude'),/Неизвестный/);const other=f.call(0,'state').santa.messages[0].id;assert.throws(()=>f.call(1,'markAsRead',{side:'santa',lastId:other}),/не найдено/);const m=f.call(1,'state').santa.messages[0];const read=f.call(1,'markAsRead',{side:'santa',lastId:m.id});assert.equal(read.santa.unread,0);assert.equal(read.santa.newConnection,false);});
+test('anonymous inbox, no connection notice, repeated letters and two isolated conversations',()=>{const f=fixture();f.choose(0,'Bob');f.choose(2,'Alice');f.choose(1,'Carol');const bob=f.call(1,'state');assert.equal(bob.santa.connected,true);assert.equal(bob.santa.newConnection,false);assert.equal(bob.santa.name,null);assert.ok(!JSON.stringify(bob.santa).includes(f.tables.Participants[0].id));assert.ok(!JSON.stringify(bob.santa).includes('Alice'));f.send(1,'santa','First wish https://example.com');f.send(1,'santa','Second wish');f.send(0,'recipient','Clarifying question');f.send(0,'santa','Private wish for Carol');const a=f.call(0,'state');assert.equal(a.recipient.messages.length,3);assert.equal(a.recipient.messages[0].fromMe,false);assert.equal(a.recipient.unread,2);assert.equal(a.santa.messages.length,1);assert.equal(a.santa.messages[0].fromMe,true);assert.equal(f.call(1,'state').santa.messages.length,3);assert.ok(!JSON.stringify(f.call(1,'state')).includes('Private wish'));assert.equal(f.call(3,'state').santa.messages.length,0);assert.equal(f.call(3,'state').recipient.messages.length,0);});
+test('reject arbitrary directions and message IDs / read only own mailbox',()=>{const f=fixture();f.choose(0,'Bob');f.choose(2,'Alice');f.send(0,'recipient','Private A');f.send(0,'santa','Private C');assert.throws(()=>f.send(3,'recipient','Intrude'),/не подключён/);assert.throws(()=>f.send(0,'wrong','Intrude'),/Неизвестный/);const other=f.call(0,'state').santa.messages[0].id;assert.throws(()=>f.call(1,'markAsRead',{side:'santa',lastId:other}),/не найдено/);const m=f.call(1,'state').santa.messages[0];const read=f.call(1,'markAsRead',{side:'santa',lastId:m.id});assert.equal(read.santa.unread,0);assert.equal(read.santa.newConnection,false);});
 test('message deduplication, limit, raw text safe in storage',()=>{const f=fixture();f.choose(0,'Bob');const request=f.requestId();f.send(0,'recipient','=IMPORTXML("x") <script>alert(1)</script>',request);f.send(0,'recipient','duplicate',request);assert.equal(f.call(1,'state').santa.messages.length,1);assert.equal(f.call(1,'state').santa.messages[0].text,'=IMPORTXML("x") <script>alert(1)</script>');assert.throws(()=>f.send(0,'recipient','  '),/2500/);assert.throws(()=>f.send(0,'recipient','x'.repeat(2501)),/2500/);});
 test('logout, expiry, invite recovery revoke sessions without changing assignment',()=>{const f=fixture();f.choose(0,'Bob');f.call(0,'logout');assert.throws(()=>f.call(0,'state'),/Сессия/);const session=f.service.dispatch('login',{secret:f.accounts[0].secret});const invite=f.service.reissue('Alice');assert.throws(()=>f.service.dispatch('state',{},session.token),/Сессия/);assert.throws(()=>f.service.dispatch('login',{secret:f.accounts[0].secret}),/ключ/);const s=f.service.dispatch('activate',{invite:invite.invite,secret:f.key()});assert.equal(f.service.dispatch('state',{},s.token).recipient.connected,true);f.advance(31*86400000);assert.throws(()=>f.service.dispatch('state',{},s.token),/Сессия/);});
 test('provision rejects duplicate names atomically before writes',()=>{const f=fixture();assert.throws(()=>f.service.provision(['New','alice']),/Повторяющееся/);assert.equal(f.tables.Participants.length,4);});
@@ -114,4 +114,46 @@ test('recipient identity is hidden in all normal state and each account has thre
   assert.throws(()=>f.service.dispatch('revealRecipient',{},session.token),/Все три/);
   assert.equal(f.service.dispatch('state',{},session.token).recipient.messages.length,1);
   assert.equal(f.call(1,'state').recipient.revealRemaining,3);assert.equal(f.call(1,'revealRecipient').name,'Carol');
+});
+
+test('always-open Santa mailbox: pre-selection wishes are private and automatically delivered on selection without revealing that event',()=>{
+  const f=fixture();
+  const first=f.call(1,'state').santa;
+  assert.equal(first.connected,true);assert.equal(first.newConnection,false);assert.equal(first.unread,0);
+  const request=f.requestId(),one=f.send(1,'santa','queued wish',request).santa.messages[0];
+  f.send(1,'santa','retry',request);
+  const del=f.send(1,'santa','remove me').santa.messages.at(-1);
+  f.call(1,'deleteMessage',{side:'santa',messageId:del.id});
+  const two=f.send(1,'santa','another queued wish').santa.messages.at(-1);
+  assert.equal(f.tables.Assignments.length,0);
+  assert.equal(f.call(0,'state').recipient.connected,false);
+  assert.ok(!JSON.stringify(f.call(0,'state')).includes('queued wish'));
+  assert.ok(!JSON.stringify(f.call(2,'state')).includes('queued wish'));
+  assert.throws(()=>f.call(2,'deleteMessage',{side:'santa',messageId:one.id}),/только своё/);
+  assert.throws(()=>f.call(2,'markAsRead',{side:'santa',lastId:one.id}),/не найдено/);
+  const before=f.call(1,'state').santa;
+  f.choose(0,'Bob');
+  assert.deepEqual(f.call(1,'state').santa,before);
+  const inbox=f.call(0,'state').recipient;
+  assert.deepEqual(Array.from(inbox.messages,m=>m.id),[one.id,two.id]);
+  assert.deepEqual(Array.from(inbox.messages,m=>m.fromMe),[false,false]);
+  assert.equal(inbox.unread,2);assert.equal(inbox.name,null);assert.equal(inbox.revealRemaining,3);
+  assert.equal(f.call(0,'markAsRead',{side:'recipient',lastId:two.id}).recipient.unread,0);
+  f.send(0,'recipient','anonymous answer');
+  const answer=f.call(1,'state').santa;
+  assert.equal(answer.unread,1);assert.equal(answer.newConnection,false);
+  assert.deepEqual(Array.from(answer.messages,m=>m.text),['queued wish','another queued wish','anonymous answer']);
+  f.call(1,'deleteMessage',{side:'santa',messageId:one.id});assert.equal(f.call(0,'state').recipient.messages.length,2);
+  assert.throws(()=>f.choose(2,'Bob'),/Не удалось/);
+});
+test('legacy assignment IDs and existing history are kept intact during mailbox upgrade',()=>{
+  const f=fixture();const alice=f.tables.Participants[0],bob=f.tables.Participants[1];
+  const id='old-uuid-format',messageId='old-letter-id';
+  f.tables.Assignments.push({id,santaId:alice.id,recipientId:bob.id,createdAt:123});
+  f.tables.Messages.push({id:messageId,assignmentId:id,role:'recipient',text:'old wish',requestId:f.requestId(),seq:1,sentAt:123});
+  const a=f.call(0,'state'),b=f.call(1,'state');
+  assert.equal(a.recipient.messages[0].text,'old wish');assert.equal(b.santa.messages[0].id,messageId);assert.equal(b.santa.newConnection,false);
+  f.send(1,'santa','new wish');f.send(0,'recipient','old thread reply');
+  assert.equal(f.tables.Assignments[0].id,id);assert.ok(f.tables.Messages.every(m=>m.assignmentId===id));
+  assert.deepEqual(Array.from(f.call(0,'state').recipient.messages,m=>m.text),['old wish','new wish','old thread reply']);
 });

@@ -28,3 +28,10 @@ test('recipient privacy UI renders generic labels and clears the temporary name'
   assert.match(html,/id="revealedView" hidden/);
   assert.match(client,/recipient\.revealRemaining>0/);
 });
+
+test('Santa interface has no activation status or connection notification',()=>{
+  assert.ok(!/newConnection|Санта подключён|Твой Санта ещё в пути|Ожидание подключения/.test(client));
+  assert.match(client,/sayUI\('santaStatus','Анонимная переписка'\)/);
+  assert.match(client,/show\('connectionBadge',!isSanta\)/);
+  assert.match(html,/id="connectionBadge" class="status-pill" hidden/);
+});

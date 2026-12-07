@@ -86,8 +86,11 @@ function createMailService_(store, crypto, now) {
     return session(p);
   };
   const assignments = () => rows('Assignments');
+  // New recipients have a private, stable mailbox even before their Santa confirms the draw.
+  // Old assignments retain their original IDs; future assignments claim the pre-existing mailbox ID.
+  const mailboxId = recipientId => 'mailbox:' + recipientId;
   const direction = (p, side, all) => {
-    if (side === 'santa') return all.find(a => a.recipientId === p.id) || null;
+    if (side === 'santa') return all.find(a => a.recipientId === p.id) || {id:mailboxId(p.id),recipientId:p.id};
     if (side === 'recipient') return all.find(a => a.santaId === p.id) || null;
     fail('Неизвестный почтовый ящик.');
   };
@@ -106,7 +109,7 @@ function createMailService_(store, crypto, now) {
       // No assignment IDs, sender IDs, timestamps or account metadata leave the server.
       messages:list.map(m=>({id:m.id,fromMe:m.role===role(side),text:m.text})),
       unread:list.filter(m=>m.role!==role(side)&&m.seq>seen).length,
-      newConnection:side==='santa'&&!p.santaConnectionSeen};
+      newConnection:false};
   };
   const state = p => {
     const all=assignments(), participants=rows('Participants'), messages=rows('Messages');
@@ -119,7 +122,7 @@ function createMailService_(store, crypto, now) {
     const existing=direction(p,'recipient',all);
     if(existing) { if(existing.recipientId===target) return state(p); fail('Ты уже подтвердил получателя.'); }
     if(target===p.id || !findUser(target) || all.some(a=>a.recipientId===target)) fail('Не удалось подтвердить выбор. Проверь результат жеребьёвки.');
-    store.insert('Assignments',{id:crypto.id(),santaId:p.id,recipientId:target,createdAt:now()});
+    store.insert('Assignments',{id:mailboxId(target),santaId:p.id,recipientId:target,createdAt:now()});
     return state(p);
   };
   // All non-state RPC calls run under the existing script lock; the count belongs to the account, not the session.
@@ -162,7 +165,7 @@ function createMailService_(store, crypto, now) {
     const last=clean(data.lastId), field=seenField(side);
     const m=last?rows('Messages').find(m=>m.assignmentId===a.id&&m.id===last):null;
     if(last&&!m) fail('Письмо не найдено.');
-    store.update('Participants',{...p,[field]:Math.max(p[field]||0,m?m.seq:0),santaConnectionSeen:side==='santa'?true:!!p.santaConnectionSeen});
+    store.update('Participants',{...p,[field]:Math.max(p[field]||0,m?m.seq:0)});
     return state(findUser(p.id));
   };
   const dispatch=(action,data,token)=>{
