@@ -1,5 +1,5 @@
 /** Business logic. Platform-independent: all storage, time and crypto are injected. */
-function createMailService_(store, crypto, now) {
+function createMailService_(store, crypto, now, photos) {
   const fail = (message) => { const e = new Error(message); e.publicMessage = message; throw e; };
   const rows = (table) => store.read(table);
   const hash = (value) => crypto.hash(value);
@@ -107,7 +107,7 @@ function createMailService_(store, crypto, now) {
       name:null,
       ...(side==='recipient'?{revealRemaining:MAX_RECIPIENT_REVEALS-revealCount(p)}:{}),
       // No assignment IDs, sender IDs, timestamps or account metadata leave the server.
-      messages:list.map(m=>({id:m.id,fromMe:m.role===role(side),text:m.text})),
+      messages:list.map(m=>({id:m.id,fromMe:m.role===role(side),text:m.text,...(m.photoId?{hasPhoto:true}:{})})),
       unread:list.filter(m=>m.role!==role(side)&&m.seq>seen).length,
       newConnection:false};
   };
@@ -140,13 +140,21 @@ function createMailService_(store, crypto, now) {
     const side=clean(data.side), a=direction(p,side,assignments());
     if(!a) fail('Почтовый ящик пока не подключён.');
     const text=clean(data.text), requestId=clean(data.requestId);
-    if(!text||text.length>2500) fail('Письмо должно содержать от 1 до 2500 символов.');
+    if((!text&&!data.photo)||text.length>2500) fail('Письмо должно содержать от 1 до 2500 символов.');
     if(!/^[a-f0-9]{32}$/.test(requestId)) fail('Не удалось отправить письмо. Повтори попытку.');
     const list=rows('Messages').filter(m=>m.assignmentId===a.id);
     if(list.some(m=>m.role===role(side)&&m.requestId===requestId)) return state(p);
     const sentRecently=list.filter(m=>m.role===role(side)&&now()-m.sentAt<60000).length;
     if(sentRecently>=12) fail('Слишком много писем за минуту. Попробуй чуть позже.');
-    store.insert('Messages',{id:crypto.id(),assignmentId:a.id,role:role(side),text,requestId,seq:list.reduce((n,m)=>Math.max(n,m.seq),0)+1,sentAt:now()});
+    const id=crypto.id();
+    let photoId='';
+    if(data.photo!=null){
+      if(!photos||typeof data.photo!=='string'||data.photo.length>1398104||!/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(data.photo))fail('Не удалось обработать фото. Выбери другое изображение.');
+      if(list.filter(m=>m.role===role(side)&&m.photoId&&!m.deleted).length>=40)fail('Лимит фотографий в переписке: 40. Удали ненужные фото.');
+      try{photoId=photos.save(id,data.photo);}catch(e){fail('Не удалось сохранить фото. Попробуй другое изображение.');}
+    }
+    try{store.insert('Messages',{id,assignmentId:a.id,role:role(side),text,requestId,seq:list.reduce((n,m)=>Math.max(n,m.seq),0)+1,sentAt:now(),...(photoId?{photoId}:{})});}
+    catch(e){if(photoId)try{photos.remove(photoId);}catch{}throw e;}
     return state(p);
   };
   const deleteMessage = (p,data) => {
@@ -156,8 +164,15 @@ function createMailService_(store, crypto, now) {
     const m=rows('Messages').find(m=>m.id===id&&m.assignmentId===a.id&&m.role===role(side));
     if(!m)fail('Можно удалить только своё сообщение.');
     // Keep a non-content tombstone for monotonic sequence numbers, read receipts and request deduplication.
-    if(!m.deleted)store.update('Messages',{...m,text:'',deleted:true,deletedAt:now()});
+    if(m.photoId){try{photos.remove(m.photoId);}catch(e){fail('Не удалось удалить фото. Попробуй ещё раз.');}}
+    if(!m.deleted)store.update('Messages',{...m,text:'',photoId:'',deleted:true,deletedAt:now()});
     return state(p);
+  };
+  const getPhoto = (p,data) => {
+    const a=direction(p,clean(data.side),assignments());
+    const m=a&&rows('Messages').find(m=>m.id===clean(data.messageId)&&m.assignmentId===a.id&&!m.deleted&&m.photoId);
+    if(!m||!photos)fail('Фото недоступно.');
+    try{return {photo:photos.read(m.photoId)};}catch(e){fail('Фото недоступно.');}
   };
   const markRead = (p,data) => {
     const side=clean(data.side), a=direction(p,side,assignments());
@@ -182,6 +197,7 @@ function createMailService_(store, crypto, now) {
       case 'migratePassword': return migratePassword(p,data);
       case 'selectRecipient': return choose(p,data);
       case 'revealRecipient': return revealRecipient(p);
+      case 'getPhoto': return getPhoto(p,data);
       case 'sendMessage': return send(p,data);
       case 'deleteMessage': return deleteMessage(p,data);
       case 'markAsRead': return markRead(p,data);

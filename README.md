@@ -73,3 +73,17 @@ npm run preview
 - Forest `#14382E`, Paper `#F8F4E9`, Cranberry `#983E3C`, Gold `#C4A46B`, Ink `#242924`.
 - Собственные CSS-компоненты и иллюстрация конверта. UX-референсы: [daisyUI](https://github.com/saadeghi/daisyui), [Uiverse](https://github.com/uiverse-io/galaxy), [Tabler](https://github.com/tabler/tabler). Они не подключены как зависимости, чтобы избежать лишнего веса, сторонних скриптов и лишней сборки.
 - Иконки адаптированы из [Lucide](https://github.com/lucide-icons/lucide) / Feather; см. `THIRD_PARTY_NOTICES.md`. Нет удалённых шрифтов и CDN в runtime.
+
+### v2.5 — photo attachments
+
+Participants may attach one image per letter, optionally with text. The browser
+rasterizes the image as a JPEG (up to 1600 px on the longer side, up to 1 MiB after
+compression). Photos are requested individually using an authenticated mailbox
+RPC, not public Drive URLs. The server strips JPEG metadata, validates the
+mailbox, and keeps the Drive ID only in the private message record. Deleting a
+letter moves its photo to the owner's Drive trash and removes it from both
+mailboxes. Previously viewed or saved copies cannot be recalled.
+
+Deployment requires the owner to grant the new Google Drive scope before
+publishing. A private folder is created on the first photo upload. Do not share
+that folder. Existing tables and old messages need no migration.

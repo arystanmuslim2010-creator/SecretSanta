@@ -157,3 +157,20 @@ test('legacy assignment IDs and existing history are kept intact during mailbox 
   assert.equal(f.tables.Assignments[0].id,id);assert.ok(f.tables.Messages.every(m=>m.assignmentId===id));
   assert.deepEqual(Array.from(f.call(0,'state').recipient.messages,m=>m.text),['old wish','new wish','old thread reply']);
 });
+
+test('photos: private pending mailbox, no Drive IDs in state, auth and deletion checked',()=>{
+ const f=fixture(),photo='/9j/AAAA',req=f.requestId();
+ const send=()=>f.call(1,'sendMessage',{side:'santa',text:'',photo,requestId:req});
+ const m=send().santa.messages[0];assert.equal(m.hasPhoto,true);assert.equal(m.text,'');
+ assert.equal(f.photos.size,1);send();assert.equal(f.photos.size,1);
+ assert.deepEqual(Object.keys(m).sort(),['fromMe','hasPhoto','id','text']);
+ assert.equal(f.call(1,'getPhoto',{side:'santa',messageId:m.id}).photo,photo);
+ assert.throws(()=>f.call(3,'getPhoto',{side:'santa',messageId:m.id}),/недоступно/);
+ assert.throws(()=>f.service.dispatch('getPhoto',{side:'santa',messageId:m.id},f.key()),/Сессия/);
+ f.choose(0,'Bob');assert.equal(f.call(0,'getPhoto',{side:'recipient',messageId:m.id}).photo,photo);
+ assert.throws(()=>f.call(0,'deleteMessage',{side:'recipient',messageId:m.id}),/только своё/);
+ f.call(1,'deleteMessage',{side:'santa',messageId:m.id});assert.equal(f.photos.size,0);
+ assert.throws(()=>f.call(0,'getPhoto',{side:'recipient',messageId:m.id}),/недоступно/);
+ send();assert.equal(f.photos.size,0);
+ assert.throws(()=>f.call(1,'sendMessage',{side:'santa',photo:'data:image/svg+xml,xx',requestId:f.requestId()}),/обработать/);
+});
